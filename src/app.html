@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Find CSV identifiers that collapse into one number. Count extra row matches, inspect the original lines, and export a verified text-only XLSX locally.">
+<meta name="color-scheme" content="light">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-{{HASH}}'; worker-src blob:; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>CSV KeyCheck · Check IDs before joining tables</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='9' fill='%23096855'/%3E%3Cpath d='M8 10h12M8 17h9M8 24h5m4 0 4 4 8-11' stroke='white' stroke-width='3' stroke-linecap='round' fill='none'/%3E%3C/svg%3E">
+<style>{{CSS}}</style>
+</head>
+<body>
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V3m-5 5 5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8m-8 4h8"/></symbol>
+<symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.3 9a2.8 2.8 0 0 1 5.5.6c0 2.3-2.8 2.1-2.8 4.4m0 3h.01"/></symbol>
+<symbol id="i-cross" viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="i-prev" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M14 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-7M10 14l1-4 8-8 3 3-8 8z"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5 11-11"/></symbol>
+<symbol id="i-arr" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+<symbol id="i-external" viewBox="0 0 24 24"><path d="M6 18 18 6M8 6h10v10"/></symbol>
+<symbol id="i-git" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .9a11.4 11.4 0 0 0-3.6 22.2c.6.1.8-.3.8-.6v-2.1c-3.3.7-4-1.4-4-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.1.1 1.7 1.2 1.7 1.2 1 1.8 2.6 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.4-1.3-5.4-5.8 0-1.3.5-2.4 1.2-3.2a4.7 4.7 0 0 1 .1-3.2c1-.3 3.3 1.2 3.3 1.2a11 11 0 0 1 6 0s2.3-1.5 3.3-1.2c.6 1.5.2 2.8.1 3.2.7.8 1.2 1.9 1.2 3.2 0 4.5-2.8 5.5-5.4 5.8.4.4.8 1.1.8 2.2v3.1c0 .3.2.7.8.6A11.4 11.4 0 0 0 12 .9Z"/></symbol>
+</svg>
+<header><div class="wrap top">
+  <div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#096855"/><path d="M8.5 10.5h15m-15 7h10m-10 7h5" stroke="white" stroke-width="2.9" stroke-linecap="round"/><path d="m18 24 3.5 3.4 7-10" fill="none" stroke="#b7ee74" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/></svg><span>CSV KeyCheck</span></div>
+  <nav>
+    <button class="bare privacy" data-help><svg class="ic"><use href="#i-lock"/></svg><span data-i="local"></span></button>
+    <a class="bare git" href="https://github.com/zfen0061-lang/csv-keycheck" target="_blank" rel="noopener noreferrer" aria-label="GitHub"><svg class="ic"><use href="#i-git"/></svg><span>GitHub</span></a>
+    <div class="segment lang"><button lang="en" id="en">EN</button><button lang="zh-CN" id="zh">中文</button></div>
+  </nav>
+</div></header>
+<noscript>This offline tool needs JavaScript. 请启用 JavaScript 后使用。</noscript>
+<main class="wrap">
+  <section class="intro">
+    <div><h1 data-i="title"></h1><p data-i="subtitle"></p></div>
+    <div class="actions">
+      <button id="open" class="primary"><svg class="ic"><use href="#i-upload"/></svg><span data-i="import"></span></button>
+      <button id="export" disabled><svg class="ic"><use href="#i-download"/></svg><span data-i="export"></span></button>
+    </div>
+  </section>
+  <div id="status" role="alert" hidden></div>
+  <div id="dashboard" hidden>
+    <section class="setup">
+      <div class="inputs">
+        <span id="origin" class="tag"></span>
+        <button id="edit" class="bare" data-tip="edit"><span id="sources"></span><svg class="ic"><use href="#i-edit"/></svg></button>
+        <button id="clear" class="bare" data-i="reset" hidden></button>
+      </div>
+      <div class="mode"><button class="bare" data-help><span data-i="simulate"></span><svg class="ic"><use href="#i-help"/></svg></button>
+        <div class="segment"><button id="excel" data-i="excel"></button><button id="js">JS Number</button></div>
+      </div>
+    </section>
+    <section class="cards">
+      <article class="impact">
+        <div class="hero"><strong id="big"></strong><div><h2 id="headline"></h2><p id="totals"></p></div></div>
+        <div class="bars" role="group">
+          <div class="barrow"><span data-i="before"></span><div class="track"><div id="original"></div></div><strong id="before"></strong></div>
+          <div class="barrow"><span id="afterLabel"></span><div class="track"><div id="afterBase"></div><div id="delta"></div></div><strong id="after"></strong></div>
+        </div>
+      </article>
+      <article class="proof">
+        <div class="line spread">
+          <h2 id="exampleTitle"></h2>
+          <div class="pager" id="exControls"><span id="exPage"></span><button id="exPrev" class="icon" data-tip="prev"><svg class="ic"><use href="#i-prev"/></svg></button><button id="exNext" class="icon" data-tip="next"><svg class="ic"><use href="#i-next"/></svg></button></div>
+        </div>
+        <div id="diagram"></div>
+        <div class="line spread caption"><span id="exNote"></span><button id="exDetail" class="bare"><span data-i="lines"></span><svg class="ic"><use href="#i-arr"/></svg></button></div>
+      </article>
+    </section>
+    <div id="notes" hidden></div>
+    <section class="results">
+      <div class="block-head">
+        <div class="title-line"><h2 data-i="review"></h2><span id="reduced"></span></div>
+        <div class="report-actions">
+          <button id="reviewFile" class="bare" data-tip="reviewTip"><svg class="ic"><use href="#i-download"/></svg><span data-i="reviewFile"></span></button>
+          <button id="share" class="bare"><svg class="ic"><use href="#i-file"/></svg><span data-i="report"></span></button>
+        </div>
+      </div>
+      <div class="sheet">
+        <div class="tools">
+          <div id="tabs" class="tabs"></div>
+          <label class="search"><svg class="ic"><use href="#i-search"/></svg><input id="search" type="search" maxlength="500" autocomplete="off" spellcheck="false" data-tip="search"></label>
+        </div>
+        <div id="list"></div>
+        <div class="base line spread"><span id="range"></span>
+          <div class="pager" id="listControls"><button id="prev" class="icon" data-tip="prev"><svg class="ic"><use href="#i-prev"/></svg></button><button id="next" class="icon" data-tip="next"><svg class="ic"><use href="#i-next"/></svg></button></div>
+        </div>
+      </div>
+    </section>
+    <p class="disclaimer" data-i="disclaimer"></p>
+  </div>
+  <div id="loading" role="status" data-i="loading"></div>
+  <footer>
+    <div class="line"><span>CSV KeyCheck · 0.1.0</span><button class="bare" data-help data-i="about"></button></div>
+    <div class="line"><a href="https://github.com/zfen0061-lang/csv-keycheck/releases/latest/download/csv-keycheck.html" data-i="offline"></a>
+    <a class="feedback" target="_blank" rel="noopener noreferrer" href="https://github.com/zfen0061-lang/csv-keycheck/issues/new?template=feedback.md"><span data-i="feedback"></span><svg class="ic"><use href="#i-external"/></svg></a></div>
+  </footer>
+</main>
+<dialog id="modal" aria-labelledby="dialogTitle">
+  <div class="dialog-head line spread"><h2 id="dialogTitle"></h2><button id="close" class="icon" data-tip="close"><svg class="ic"><use href="#i-cross"/></svg></button></div>
+  <div id="content"></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<div id="live" class="sr-only" aria-live="polite"></div>
+<script>{{SCRIPT}}</script>
+</body>
+</html>

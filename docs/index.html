@@ -1,0 +1,1234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Find CSV identifiers that collapse into one number. Count extra row matches, inspect the original lines, and export a verified text-only XLSX locally.">
+<meta name="color-scheme" content="light">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-7UG1MurpyvWkHjx9amJWDGltHSJIlQytVYSVFG6LgMU='; worker-src blob:; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>CSV KeyCheck · Check IDs before joining tables</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='9' fill='%23096855'/%3E%3Cpath d='M8 10h12M8 17h9M8 24h5m4 0 4 4 8-11' stroke='white' stroke-width='3' stroke-linecap='round' fill='none'/%3E%3C/svg%3E">
+<style>*{box-sizing:border-box}
+:root{--ink:#142c29;--muted:#566c68;--border:#dce5e1;--accent:#096855;--light:#e5f3ed;--warm:#9e4813;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;--shadow:0 1px 3px #152c2710;--radius:16px;font:15px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:#f5f8f6;font-synthesis:weight}
+body,p,h1,h2,h3,h4{margin:0}
+body{min-height:100vh}
+[hidden]{display:none!important}
+.symbols,.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(100%);white-space:nowrap}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:3px}
+button,input,select,textarea{font:inherit;color:inherit;min-width:0}
+button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
+button,a.bare{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:600;font-size:14px;line-height:1.35;flex:none;cursor:pointer;color:var(--ink);text-decoration:none;transition:background .15s,color .15s,border-color .15s}
+button{padding:0 17px;min-height:42px;border:1px solid #d0dcd6;border-radius:10px;background:white;box-shadow:var(--shadow)}
+button:hover:not(:disabled){background:#f0f6f2;border-color:#9cbcb0}
+button:disabled{cursor:default;opacity:.45}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary:hover:not(:disabled){background:#075544;border-color:#075544}
+button.bare,a.bare{padding:0;min-height:32px;background:transparent;border:none;box-shadow:none;color:var(--accent);border-radius:5px}
+.bare:hover:not(:disabled),a.bare:hover{background:transparent;color:#014c39;text-decoration:underline;text-underline-offset:4px}
+button.icon{min-height:31px;height:31px;width:31px;padding:0;border-radius:8px;box-shadow:none;background:white;border-color:var(--border)}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #159e80;outline-offset:3px}
+.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:middle}
+.icon .ic{width:16px;height:16px}
+.wrap{width:min(1120px,92%);margin-inline:auto}
+.line,nav,.top,.brand,.segment,.actions,.intro,.setup,.inputs,.mode,.hero,.pager,.barrow,.title-line,.block-head,.tools,.tabs,.search,footer,.dialog-foot,.preview-line,.field,summary,.settings{display:flex;align-items:center}
+.spread,.top,.intro,.setup,.block-head,.tools,footer,.dialog-foot{justify-content:space-between;gap:12px}
+header{background:white;border-bottom:1px solid var(--border)}
+.top{min-height:68px}
+.brand{gap:10px;font-weight:740;font-size:21px;letter-spacing:-.75px;white-space:nowrap}
+.brand>svg{width:34px;height:34px}
+nav{gap:26px}
+nav .privacy{font-weight:500;font-size:13px;gap:6px}
+.privacy .ic{width:16px}
+nav .git{color:var(--ink);font-size:14px;gap:7px}
+.git .ic{width:19px;height:19px}
+.segment{background:#e8eeeb;border-radius:10px;padding:4px;gap:1px}
+.segment button{background:transparent;border-radius:7px;padding:0 14px;font-size:13px;border:none;min-height:32px;font-weight:600;color:#506461;box-shadow:none;white-space:nowrap}
+.segment button:hover:not(:disabled){background:#f2f6f3}
+.segment button[aria-pressed=true]{background:white;color:#125c4f;box-shadow:0 1px 4px #142c2921}
+.lang{border-radius:9px;background:#eff3f1;padding:3px}
+.lang button{padding:0 10px;min-height:27px;font-size:12px}
+.intro{padding:34px 0 25px}
+h1{font-size:clamp(27px,2.6vw,35px);line-height:1.2;letter-spacing:-1.3px;font-weight:715}
+:lang(zh-CN) h1{letter-spacing:-.6px;font-size:clamp(26px,2.4vw,33px)}
+.intro p{font-size:15px;line-height:1.55;color:var(--muted);margin-top:9px;max-width:670px}
+.actions{gap:10px;flex-wrap:wrap}
+.setup{padding:4px 0 15px}
+.inputs{gap:12px;min-width:0;overflow-wrap:anywhere}
+.tag,.pill{font-size:12px;font-weight:650;line-height:22px;display:inline-block;padding:1px 9px;border-radius:7px;background:#dcf0e7;color:#085a49;white-space:nowrap}
+.inputs #edit{min-width:0;flex:0 1 auto;text-align:left;color:#29463f;font-size:14px;gap:10px}
+#edit .ic{color:var(--muted);width:16px}
+#sources{min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.source{display:flex;align-items:center;gap:5px;overflow:hidden;max-width:202px;min-width:0}
+.source b{max-width:154px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.source small{color:var(--muted);font-weight:500;font-size:13px}
+.column-names{color:var(--muted);font-size:12px;font-weight:500;overflow-wrap:anywhere;text-align:left}
+.inputs #edit{overflow-wrap:anywhere;min-width:0}
+.source b,.column-names{unicode-bidi:isolate}
+.plus{color:#708780;font-size:14px;font-weight:500}
+#clear{font-size:12px}
+.mode{gap:11px;flex:none}
+.mode .bare{font-size:13px;font-weight:500;color:var(--muted);gap:5px}
+.mode .ic{width:15px}
+.cards{display:grid;grid-template-columns:minmax(0, .88fr) minmax(0, 1.12fr);gap:18px}
+.impact,.proof,.sheet{border-radius:var(--radius);background:white;box-shadow:var(--shadow);border:1px solid var(--border);min-width:0}
+.impact{display:flex;flex-direction:column;justify-content:center;gap:24px;color:#fff;background:linear-gradient(122deg,#103c36 0%,#10332f 83%);padding:24px 28px;border-color:#143d37;position:relative;isolation:isolate;overflow:hidden}
+.impact:after{content:"";position:absolute;right:-10px;top:-40px;width:170px;height:140px;background:radial-gradient(#c6f4da24 1.1px,transparent 1.2px) 0 0/12px 12px;mask-image:linear-gradient(235deg,#000 14%,transparent 75%);z-index:-1}
+.hero{gap:18px;flex-wrap:wrap;row-gap:7px}
+#big{color:#ffca83;letter-spacing:-3.5px;line-height:1;font-size:clamp(52px,5vw,72px);font-weight:650;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#big.wide{font-size:clamp(28px,3.3vw,48px);letter-spacing:-1.6px}
+#big.good{color:#acedd4}
+h2{font-weight:670;line-height:1.3;letter-spacing:-.45px;font-size:19px}
+.hero h2{font-size:21px;font-weight:630;letter-spacing:-.35px}
+.hero p{font-size:14px;color:#c3dcd3;margin-top:4px}
+.bars{display:grid;gap:10px;padding-top:18px;border-top:1px solid #ffffff26;font-variant-numeric:tabular-nums}
+.barrow{gap:12px}
+.barrow span{min-width:96px;color:#e2f3ec;font-size:13px}
+.barrow strong{font-size:15px;min-width:35px;text-align:right}
+.track{flex:1;border-radius:4px;background:#31534e;height:9px;display:flex;overflow:hidden}
+.track div{height:100%;background:#7ad8b5}
+#delta{background:#ffc37b}
+.proof{display:flex;flex-direction:column;justify-content:space-between;padding:19px 24px 16px;gap:14px}
+.proof h2{font-size:17px;letter-spacing:-.3px}
+.pager{gap:6px;flex:none}
+.pager>span{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums;margin-right:5px}
+#diagram{display:grid;grid-template-columns:minmax(0,1.07fr) minmax(42px,13%) minmax(0,1fr);align-items:center}
+#diagram.empty{display:block;color:var(--muted);text-align:center}
+.group-inputs{display:grid;gap:8px;min-width:0}
+.input-box,.output-box{border:1px solid var(--border);background:#fafbfa;border-radius:9px;min-width:0;text-align:center}
+.input-box{display:flex;gap:10px;align-items:center;justify-content:space-between;min-height:42px;padding:9px 12px}
+.line-no,.output-box span{font-size:12px;line-height:1.45;color:var(--muted)}
+.line-no{flex:none}
+.output-box{background:#fff7eb;border:1px solid #f3d6ae;display:grid;gap:5px;justify-items:center;padding:13px 9px}
+.output-box.plain{background:#edf8f3;border-color:#c1e8d7}
+.output-box span{font-weight:560;color:#95521c}
+.output-box.plain span{color:var(--accent)}
+.output-box code,.input-box code{font-size:16px;font-weight:650}
+.input-box.tall{flex-direction:column;gap:2px;padding:5px}
+#diagram svg{width:100%;height:82px;overflow:visible;display:block}
+code,.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+code{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;unicode-bidi:isolate;direction:ltr}
+mark{border-radius:3px;color:#8f3c09;background:#ffe3b8;padding:1px 0}
+.caption{font-size:13px;color:var(--muted);line-height:1.45}
+.caption button{font-size:13px;gap:5px;min-height:24px}
+.caption .ic{width:16px}
+#status,#notes,.notice,.warning,.success{border-radius:10px;padding:12px 16px;background:#fff7e9;color:#85430f;border:1px solid #efd9b3;margin-top:16px;font-size:14px;overflow-wrap:anywhere}
+#status,.warning{background:#fff1ed;border-color:#ecc7bd;color:#942f21}
+#status{margin:0 0 12px}
+.success,.notice{background:#eef8f3;border-color:#cae7da;color:#1f594b}
+.results{margin-top:29px}
+.block-head{margin-bottom:12px}
+.title-line{gap:15px;flex-wrap:wrap;row-gap:4px}
+#reduced{font-size:14px;color:var(--muted)}
+.report-actions{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.report-actions button{font-size:13px;gap:6px}
+.report-actions .ic{width:16px}
+.sheet{overflow:hidden}
+.tools{padding:0 19px;min-height:65px}
+.tabs{gap:22px;align-self:stretch}
+.tabs button{border-radius:0;border:none;box-shadow:none;background:transparent;min-height:46px;padding:0;color:var(--muted);font-size:14px;font-weight:550;align-self:stretch;position:relative;gap:7px}
+.tabs button:hover:not(:disabled){background:transparent;color:var(--accent)}
+.tabs button[aria-pressed=true]{color:var(--accent);font-weight:660}
+.tabs button[aria-pressed=true]:after{content:"";position:absolute;inset:auto 0 0;height:3px;background:var(--accent);border-radius:3px 3px 0 0}
+.tabs button:focus-visible{outline-offset:-3px}
+.tabs button span{display:inline-grid;place-items:center;min-width:21px;padding:1px 6px;font-size:12px;border-radius:6px;background:#eff3f1;font-weight:650}
+.tabs button[aria-pressed=true] span{background:#dcf1e7}
+.search{justify-content:flex-start;gap:7px;width:198px;border-radius:8px;padding:7px 10px;border:1px solid var(--border);color:var(--muted);font-size:13px}
+.search .ic{width:16px;height:16px}
+.search input{background:transparent;width:100%;border:none;outline:none;padding:0;color:var(--ink)}
+.search:focus-within{outline:2px solid #159e80;outline-offset:1px}
+#list{font-size:14px}
+.trow{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.45fr) minmax(94px,.77fr) minmax(94px,.77fr) minmax(108px,.9fr) 24px;align-items:center;text-align:left;gap:16px;padding:13px 21px;width:100%;border:none;border-top:1px solid #e4eae7;box-shadow:none;border-radius:0;line-height:1.45;font-weight:500}
+.trow.one{grid-template-columns:minmax(0,1.2fr) minmax(0,1.45fr) minmax(86px,.75fr) minmax(106px,1fr) 24px}
+button.trow:hover:not(:disabled){background:#f7fbf9;border-color:#d7e5de}
+button.trow:focus-visible{outline-offset:-3px}
+.trow.head{font-size:12px;font-weight:600;background:#f6f8f7;padding-block:10px;color:#536b64}
+.stack{display:grid;min-width:0;gap:4px}
+.stack small{font-size:12px;color:var(--muted)}
+.trow .ic{color:#71867e;justify-self:end;width:16px}
+.trow code{font-size:14px}
+.trow>code{font-weight:650}
+.metric{font-size:13px;font-variant-numeric:tabular-nums}
+.pill{background:#fff0db;color:#934314;font-size:13px;font-weight:650;width:max-content}
+.pill.neutral{background:#e9f3ef;color:#246553}
+.base{font-size:13px;color:var(--muted);border-top:1px solid var(--border);min-height:50px;padding:9px 20px}
+.disclaimer{font-size:13px;line-height:1.65;color:var(--muted);margin-top:15px}
+.empty{text-align:center;color:var(--muted);padding:28px 15px}
+footer{border-top:1px solid var(--border);margin-top:34px;padding:20px 0 32px;color:var(--muted)}
+footer,footer .bare,footer a{font-size:13px;font-weight:500}
+footer .line{gap:20px;flex-wrap:wrap;row-gap:4px}
+footer a{text-decoration:none}
+footer a:hover{text-decoration:underline}
+.feedback{display:inline-flex;align-items:center;gap:4px}
+.feedback .ic{width:15px}
+#loading{text-align:center;padding:72px;color:var(--muted)}
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;background:#123d35;color:white;font-size:14px;padding:13px 19px;border-radius:12px;box-shadow:0 6px 42px #0d312929;z-index:10}
+dialog{border:1px solid #d1dcd6;border-radius:18px;width:min(640px,94vw);padding:0;max-width:none;max-height:90vh;max-height:90dvh;margin:auto;color:var(--ink);box-shadow:0 18px 80px #061f1b38;overscroll-behavior:contain}
+body:has(dialog[open]){overflow:hidden}
+dialog::backdrop{background:#0b282464;backdrop-filter:blur(3px)}
+dialog.wide{width:min(930px,94vw)}
+.dialog-head,.dialog-foot{padding:17px 24px;border-bottom:1px solid var(--border);background:white;position:sticky;top:0;z-index:2}
+.dialog-foot{border-top:1px solid var(--border);border-bottom:none;top:auto;bottom:0;background:#fbfcfb}
+#content{padding:19px 24px 24px}
+.dialog-foot{margin:20px -24px -24px;bottom:-1px}
+.dialog-foot p,.muted,.file-note{color:var(--muted);font-size:13px}
+.dialog-foot p{max-width:520px}
+#content h3{font-size:15px;letter-spacing:-.15px;margin:16px 0 4px}
+#content p,#content li{line-height:1.6}
+#content ul{margin:8px 0;padding-left:21px}
+#content .actions,.preview-line{gap:10px;margin-top:16px}
+#content .actions{flex-wrap:wrap}
+#content .actions a{font-size:14px}
+#content .actions button{min-height:36px}
+#content .modes{width:max-content;max-width:100%}
+.drafts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px;margin-top:16px}
+.drafts.single{grid-template-columns:minmax(0,1fr)}
+.draft{border-radius:12px;min-width:0;border:1px solid var(--border);padding:15px;background:#fcfdfc;transition:background .2s}
+.draft.over{background:#e3f3ea;border-color:var(--accent)}
+.draft .name{font-size:14px;overflow-wrap:anywhere;min-width:0;font-weight:600}
+.draft .browse{min-height:35px;padding:0 11px;font-size:13px}
+.draft textarea{margin-top:12px;padding:12px;width:100%;height:112px;display:block;border:1px dashed #a0b5ac;border-radius:9px;resize:vertical;font:13px/1.5 var(--mono);background:white}
+.draft .file-note{margin-top:11px}
+.draft .selectedfile{overflow-wrap:anywhere;margin-top:9px;display:flex;align-items:center;justify-content:space-between;gap:6px}
+.settings{gap:8px;flex-wrap:wrap;margin:11px 0}
+.settings .field{flex:1;min-width:104px}
+.field{flex-direction:column;align-items:stretch;font-size:13px;gap:4px;color:var(--muted)}
+select{background:white;border:1px solid #ccd9d1;padding:6px 8px;border-radius:8px;min-height:35px;color:var(--ink);width:100%;text-overflow:ellipsis}
+input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px;margin:0}
+.check{gap:7px;font-size:13px}
+.draft .key{margin-top:12px;font-size:14px;font-weight:600;color:var(--accent)}
+.key select{font-weight:500}
+.preview{margin-top:8px;font-size:13px;line-height:1.6;color:var(--muted);overflow-wrap:anywhere}
+.preview code{color:var(--ink)}
+.preview.warning{color:#942f21}
+#content pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:13px;background:#f5f8f6;border:1px solid var(--border);font:13px/1.45 var(--mono);border-radius:10px;max-height:40vh;overflow:auto}
+.detail-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px;margin:14px 0}
+.detail-table th,.detail-table td{border-bottom:1px solid var(--border);padding:9px 7px;text-align:left}
+.detail-table th{font-size:13px;color:var(--muted)}
+.detail-table th:first-child{width:48%}
+.detail-table tr:nth-child(even){background:#f8faf9}
+#content .pager{justify-content:flex-end;margin-top:8px}
+#content .pager span{margin-right:auto}
+.detail-lead{font-size:15px;overflow-wrap:anywhere;margin-bottom:12px}
+@media(max-width:1000px){
+ .wrap{width:94%}
+ .intro{padding-top:27px;gap:22px}
+ .intro p{font-size:14px}
+ .intro .actions{flex-wrap:nowrap}
+ .intro button{font-size:13px;padding:0 12px}
+ .source{max-width:163px}.source b{max-width:105px}
+ .tabs{gap:14px}.tabs button{font-size:13px;gap:5px}
+ .tools{padding-inline:15px}.search{width:165px}
+ .impact{gap:18px;padding:20px}
+ .hero{column-gap:11px}
+ .hero h2{font-size:18px}.hero p{font-size:13px}
+ .proof{padding-inline:18px}.input-box{gap:4px;padding:8px}
+ .input-box code,.output-box code{font-size:14px}
+ .trow, .trow.one{padding-inline:16px;gap:10px}
+}
+@media(max-width:850px){
+ .wrap{width:min(92%,740px)}
+ .intro{flex-direction:column;align-items:flex-start;gap:16px;padding-bottom:19px}
+ .intro .actions{align-self:stretch}
+ .intro button{padding:0 16px;font-size:14px}
+ .setup{align-items:stretch;flex-direction:column;gap:9px}
+ .inputs{flex-wrap:wrap;row-gap:3px}
+ .mode{justify-content:space-between}
+ .cards{grid-template-columns:1fr;gap:13px}
+ .impact{padding:22px;display:grid;grid-template-columns:1fr 1.05fr;gap:16px}
+ .bars{padding:3px 0 3px 17px;border-top:0;border-left:1px solid #ffffff26}
+ .barrow{gap:7px}.barrow span{min-width:82px;font-size:12px}.barrow strong{min-width:21px}
+ .proof{gap:12px;padding:16px 21px}
+ .input-box{padding-inline:14px}.input-box code,.output-box code{font-size:16px}
+ .tabs{flex-wrap:wrap;gap:0 15px}
+ .tools{flex-direction:column-reverse;align-items:stretch;gap:2px;padding-top:14px}
+ .search{width:100%;font-size:14px}
+ .trow{grid-template-columns:minmax(0,1.2fr) minmax(0,1.4fr) 58px 58px 77px 14px}
+ .trow.head{font-size:12px}
+ .trow code{font-size:13px}
+ .trow .metric{font-size:12px}
+ .drafts{grid-template-columns:1fr}
+ .draft textarea{height:82px}
+ .results{margin-top:24px}
+}
+@media(max-width:620px){
+ .wrap{width:92%}.top{min-height:59px}.brand{font-size:18px;gap:7px}.brand>svg{width:30px;height:30px}
+ nav{gap:13px}.privacy span,.git span{display:none}.privacy .ic{width:18px}.lang button{padding:0 7px}
+ h1,:lang(zh-CN) h1{font-size:25px;letter-spacing:-.7px}
+ .intro{padding-top:24px}.intro p{margin-top:7px}
+ .intro .actions button{flex:1;padding:0 9px;gap:6px}
+ .inputs{gap:4px 8px}.source{max-width:128px}.source b{max-width:91px}.source small{font-size:12px}
+ #sources{gap:2px 6px}.inputs #edit{font-size:13px;max-width:100%;gap:5px}
+ #origin{font-size:11px;padding-inline:7px}
+ .setup{padding-top:0}.mode button.bare{font-size:12px}
+ .mode .segment button{padding:0 10px;font-size:12px}
+ .impact{display:flex;gap:13px;padding:20px}.hero{column-gap:14px}#big{font-size:48px;letter-spacing:-2px}
+ .hero h2{font-size:19px}.bars{border-left:0;border-top:1px solid #ffffff26;padding:12px 0 0;gap:6px}
+ .barrow{gap:11px}.barrow strong{min-width:26px}.track{height:8px}
+ .proof{padding:15px 16px;gap:13px}.proof h2{font-size:16px}
+ .proof .spread{gap:6px}.caption{font-size:12px}.caption button{font-size:12px}
+ .input-box{padding:6px 8px;gap:4px;min-height:39px}
+ .output-box{padding:11px 6px}.input-box code,.output-box code{font-size:14px}
+ .output-box span,.line-no{font-size:11px}
+ #diagram{grid-template-columns:minmax(0,1.18fr) 11% minmax(0,1fr)}
+ .proof .pager{gap:4px}
+ .title-line{display:block}h2{font-size:18px}
+ #reduced{display:block;font-size:12px;margin-top:4px}
+ .block-head{flex-wrap:wrap;gap:4px}
+ .report-actions button{font-size:12px;gap:4px}
+ .report-actions{gap:12px}
+ .tabs{gap:0 13px}.tabs button{font-size:12px;min-height:41px;gap:4px}
+ .tabs button span{font-size:11px;min-width:18px;padding-inline:4px}
+ .tools{padding:12px 13px 0}
+ .trow.head{display:none}
+ .trow,.trow.one{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:10px 12px;padding:15px;position:relative}
+ .trow>code,.trow>.stack{grid-column:1/-1;min-width:0}
+ .trow>code{padding-right:18px}
+ .trow .metric{overflow-wrap:anywhere}
+ .trow>code:before,.trow>.stack:before{content:attr(data-label);display:block;font:500 11px/1.3 Arial,sans-serif;color:var(--muted);margin-bottom:3px}
+ .trow .stack{gap:2px}
+ .trow code{font-size:14px}.trow .pill{justify-self:end;font-size:12px}
+ .trow.one .pill{grid-column:3}
+ .trow .ic{position:absolute;top:18px;right:13px}
+ .base{padding-inline:15px}
+ footer{flex-direction:column;gap:7px;padding:16px 0 26px;margin-top:26px}
+ .dialog-head,.dialog-foot{padding:14px 16px}
+ #content{padding:15px 16px 17px}
+ .dialog-foot{margin:16px -16px -17px;flex-wrap:wrap;gap:8px}
+ .dialog-foot button{width:100%}.dialog-foot p{font-size:12px}
+ .draft{padding:12px}
+ .drafts{gap:12px}
+ .draft textarea,.search input,select{font-size:16px}
+ .detail-table{font-size:13px}
+ .detail-table th{font-size:12px}
+}
+@media(max-width:375px){
+ nav{gap:9px}.brand{font-size:16px}.brand>svg{width:27px;height:27px}
+ nav .privacy{display:none}
+ .intro .actions{gap:7px}.intro button{font-size:12px}
+ h1,:lang(zh-CN) h1{font-size:23px}
+ .mode .segment button{padding-inline:7px}
+ .proof h2{font-size:14px}
+ .input-box{flex-direction:column;gap:1px}
+ .barrow span{min-width:77px}
+ .tabs{gap:0 12px}
+ .segment button{padding-inline:10px}
+}
+@media(max-width:500px){
+ #diagram.long{grid-template-columns:minmax(0,1fr);gap:0}
+ #diagram.long .group-inputs{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ #diagram.long .group-inputs:has(.input-box:only-child){grid-template-columns:1fr}
+ #diagram.long .input-box{flex-direction:column;gap:2px}
+ #diagram.long .input-box code{font-size:clamp(10.5px,3.16vw,14px)}
+ #diagram.long svg{display:none}
+ #diagram.long .output-box{margin-top:6px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;padding:7px}
+ .input-box,.output-box{overflow-wrap:anywhere}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{
+ header nav,.actions,.setup button .ic,.mode .bare,.pager,#share,.search,footer,.caption button,#loading{display:none!important}
+ :root{background:white}
+ .impact,.track,.pill,mark{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .trow{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V3m-5 5 5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8m-8 4h8"/></symbol>
+<symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.3 9a2.8 2.8 0 0 1 5.5.6c0 2.3-2.8 2.1-2.8 4.4m0 3h.01"/></symbol>
+<symbol id="i-cross" viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="i-prev" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M14 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-7M10 14l1-4 8-8 3 3-8 8z"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5 11-11"/></symbol>
+<symbol id="i-arr" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+<symbol id="i-external" viewBox="0 0 24 24"><path d="M6 18 18 6M8 6h10v10"/></symbol>
+<symbol id="i-git" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .9a11.4 11.4 0 0 0-3.6 22.2c.6.1.8-.3.8-.6v-2.1c-3.3.7-4-1.4-4-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.1.1 1.7 1.2 1.7 1.2 1 1.8 2.6 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.4-1.3-5.4-5.8 0-1.3.5-2.4 1.2-3.2a4.7 4.7 0 0 1 .1-3.2c1-.3 3.3 1.2 3.3 1.2a11 11 0 0 1 6 0s2.3-1.5 3.3-1.2c.6 1.5.2 2.8.1 3.2.7.8 1.2 1.9 1.2 3.2 0 4.5-2.8 5.5-5.4 5.8.4.4.8 1.1.8 2.2v3.1c0 .3.2.7.8.6A11.4 11.4 0 0 0 12 .9Z"/></symbol>
+</svg>
+<header><div class="wrap top">
+  <div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#096855"/><path d="M8.5 10.5h15m-15 7h10m-10 7h5" stroke="white" stroke-width="2.9" stroke-linecap="round"/><path d="m18 24 3.5 3.4 7-10" fill="none" stroke="#b7ee74" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/></svg><span>CSV KeyCheck</span></div>
+  <nav>
+    <button class="bare privacy" data-help><svg class="ic"><use href="#i-lock"/></svg><span data-i="local"></span></button>
+    <a class="bare git" href="https://github.com/zfen0061-lang/csv-keycheck" target="_blank" rel="noopener noreferrer" aria-label="GitHub"><svg class="ic"><use href="#i-git"/></svg><span>GitHub</span></a>
+    <div class="segment lang"><button lang="en" id="en">EN</button><button lang="zh-CN" id="zh">中文</button></div>
+  </nav>
+</div></header>
+<noscript>This offline tool needs JavaScript. 请启用 JavaScript 后使用。</noscript>
+<main class="wrap">
+  <section class="intro">
+    <div><h1 data-i="title"></h1><p data-i="subtitle"></p></div>
+    <div class="actions">
+      <button id="open" class="primary"><svg class="ic"><use href="#i-upload"/></svg><span data-i="import"></span></button>
+      <button id="export" disabled><svg class="ic"><use href="#i-download"/></svg><span data-i="export"></span></button>
+    </div>
+  </section>
+  <div id="status" role="alert" hidden></div>
+  <div id="dashboard" hidden>
+    <section class="setup">
+      <div class="inputs">
+        <span id="origin" class="tag"></span>
+        <button id="edit" class="bare" data-tip="edit"><span id="sources"></span><svg class="ic"><use href="#i-edit"/></svg></button>
+        <button id="clear" class="bare" data-i="reset" hidden></button>
+      </div>
+      <div class="mode"><button class="bare" data-help><span data-i="simulate"></span><svg class="ic"><use href="#i-help"/></svg></button>
+        <div class="segment"><button id="excel" data-i="excel"></button><button id="js">JS Number</button></div>
+      </div>
+    </section>
+    <section class="cards">
+      <article class="impact">
+        <div class="hero"><strong id="big"></strong><div><h2 id="headline"></h2><p id="totals"></p></div></div>
+        <div class="bars" role="group">
+          <div class="barrow"><span data-i="before"></span><div class="track"><div id="original"></div></div><strong id="before"></strong></div>
+          <div class="barrow"><span id="afterLabel"></span><div class="track"><div id="afterBase"></div><div id="delta"></div></div><strong id="after"></strong></div>
+        </div>
+      </article>
+      <article class="proof">
+        <div class="line spread">
+          <h2 id="exampleTitle"></h2>
+          <div class="pager" id="exControls"><span id="exPage"></span><button id="exPrev" class="icon" data-tip="prev"><svg class="ic"><use href="#i-prev"/></svg></button><button id="exNext" class="icon" data-tip="next"><svg class="ic"><use href="#i-next"/></svg></button></div>
+        </div>
+        <div id="diagram"></div>
+        <div class="line spread caption"><span id="exNote"></span><button id="exDetail" class="bare"><span data-i="lines"></span><svg class="ic"><use href="#i-arr"/></svg></button></div>
+      </article>
+    </section>
+    <div id="notes" hidden></div>
+    <section class="results">
+      <div class="block-head">
+        <div class="title-line"><h2 data-i="review"></h2><span id="reduced"></span></div>
+        <div class="report-actions">
+          <button id="reviewFile" class="bare" data-tip="reviewTip"><svg class="ic"><use href="#i-download"/></svg><span data-i="reviewFile"></span></button>
+          <button id="share" class="bare"><svg class="ic"><use href="#i-file"/></svg><span data-i="report"></span></button>
+        </div>
+      </div>
+      <div class="sheet">
+        <div class="tools">
+          <div id="tabs" class="tabs"></div>
+          <label class="search"><svg class="ic"><use href="#i-search"/></svg><input id="search" type="search" maxlength="500" autocomplete="off" spellcheck="false" data-tip="search"></label>
+        </div>
+        <div id="list"></div>
+        <div class="base line spread"><span id="range"></span>
+          <div class="pager" id="listControls"><button id="prev" class="icon" data-tip="prev"><svg class="ic"><use href="#i-prev"/></svg></button><button id="next" class="icon" data-tip="next"><svg class="ic"><use href="#i-next"/></svg></button></div>
+        </div>
+      </div>
+    </section>
+    <p class="disclaimer" data-i="disclaimer"></p>
+  </div>
+  <div id="loading" role="status" data-i="loading"></div>
+  <footer>
+    <div class="line"><span>CSV KeyCheck · 0.1.0</span><button class="bare" data-help data-i="about"></button></div>
+    <div class="line"><a href="https://github.com/zfen0061-lang/csv-keycheck/releases/latest/download/csv-keycheck.html" data-i="offline"></a>
+    <a class="feedback" target="_blank" rel="noopener noreferrer" href="https://github.com/zfen0061-lang/csv-keycheck/issues/new?template=feedback.md"><span data-i="feedback"></span><svg class="ic"><use href="#i-external"/></svg></a></div>
+  </footer>
+</main>
+<dialog id="modal" aria-labelledby="dialogTitle">
+  <div class="dialog-head line spread"><h2 id="dialogTitle"></h2><button id="close" class="icon" data-tip="close"><svg class="ic"><use href="#i-cross"/></svg></button></div>
+  <div id="content"></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<div id="live" class="sr-only" aria-live="polite"></div>
+<script>
+(()=>{
+'use strict';
+const workerSource="'use strict'\n// One parser for pasted text, uploaded files and the CLI. No type inference.\nconst csvLimits = { bytes: 8 * 1024 * 1024, records: 100001, columns: 256, cells: 400000 };\nconst csvDelimiters = [',', '\\t', ';', '|'];\nconst csvEncodings = ['utf-8', 'gb18030', 'utf-16le', 'utf-16be', 'windows-1252'];\n\nfunction csvFail(code, message, line = 1) {\n  // Messages may be copied into issues. Never interpolate a field or an option.\n  const error = new Error(message);\n  error.name = 'CSVError';\n  error.code = code;\n  error.line = line;\n  throw error;\n}\n\nfunction csvCheckSize(bytes) {\n  if (bytes > csvLimits.bytes) csvFail('TOO_LARGE', 'CSV exceeds the 8 MiB limit.');\n}\n\nfunction csvBOM(bytes) {\n  const [a, b, c, d] = bytes;\n  if ((a === 0xff && b === 0xfe && c === 0 && d === 0) ||\n      (a === 0 && b === 0 && c === 0xfe && d === 0xff)) {\n    csvFail('UNSUPPORTED_ENCODING', 'UTF-32 is unsupported. Save the file as UTF-8.');\n  }\n  if (a === 0xef && b === 0xbb && c === 0xbf) return 'utf-8';\n  if (a === 0xff && b === 0xfe) return 'utf-16le';\n  if (a === 0xfe && b === 0xff) return 'utf-16be';\n  return null;\n}\n\n// Count CRLF as one physical line, including within quoted fields.\nfunction csvNextLine(text, index) {\n  return index + (text[index] === '\\r' && text[index + 1] === '\\n' ? 2 : 1);\n}\n\nfunction csvCheckText(text) {\n  const index = text.search(/[\\0\\uD800-\\uDFFF]/u);\n  if (index \u003c 0) return;\n  let line = 1;\n  for (let i = 0; i \u003c index;) {\n    if (text[i] === '\\r' || text[i] === '\\n') {\n      line++;\n      i = csvNextLine(text, i);\n    } else {\n      i++;\n    }\n  }\n  if (text[index] === '\\0') {\n    csvFail('NUL_CHARACTER', `Unexpected NUL at line ${line}. Check the encoding or select UTF-16LE/BE.`, line);\n  }\n  csvFail('INVALID_UNICODE', `Invalid Unicode at line ${line}. Save the file as UTF-8.`, line);\n}\n\n// Some Node 20 builds decode the C1 range as ISO-8859-1. Use the same mapping\n// on every runtime. See https://encoding.spec.whatwg.org/index-windows-1252.txt\nfunction csvWindows1252(bytes) {\n  const mapping = [\n    0x20ac,0x81,0x201a,0x192,0x201e,0x2026,0x2020,0x2021,\n    0x2c6,0x2030,0x160,0x2039,0x152,0x8d,0x17d,0x8f,\n    0x90,0x2018,0x2019,0x201c,0x201d,0x2022,0x2013,0x2014,\n    0x2dc,0x2122,0x161,0x203a,0x153,0x9d,0x17e,0x178,\n  ];\n  const buffer = new Uint16Array(8192);\n  const parts = [];\n  for (let offset=0; offset\u003cbytes.length; offset+=buffer.length) {\n    const len = Math.min(bytes.length-offset,buffer.length);\n    for (let i=0; i\u003clen; i++) {\n      const value=bytes[offset+i];\n      buffer[i]=value>=128 && value\u003c160 ? mapping[value-128] : value;\n    }\n    parts.push(String.fromCharCode(...buffer.subarray(0,len)));\n  }\n  return parts.join('');\n}\n\n/** Decode a file without silently substituting malformed bytes or guessing a legacy encoding. */\nfunction decodeCSV(bytes, options = {}) {\n  if (!(bytes instanceof Uint8Array)) csvFail('INPUT_TYPE', 'CSV bytes must be a Uint8Array.');\n  csvCheckSize(bytes.byteLength);\n  const { encoding = 'auto' } = options ?? {};\n  if (encoding !== 'auto' && !csvEncodings.includes(encoding)) {\n    csvFail('INVALID_ENCODING', 'Select a supported CSV encoding.');\n  }\n  const bom = csvBOM(bytes);\n  if (bom && encoding !== 'auto' && bom !== encoding) {\n    csvFail('ENCODING_MISMATCH', 'The selected encoding conflicts with the file BOM. Select Auto.');\n  }\n  const selected = encoding === 'auto' ? (bom ?? 'utf-8') : encoding;\n  if (selected === 'windows-1252') {\n    const text = csvWindows1252(bytes);\n    csvCheckText(text);\n    return { text, encoding: selected };\n  }\n  let decoder;\n  try {\n    decoder = new TextDecoder(selected, { fatal: true });\n  } catch {\n    csvFail('UNSUPPORTED_ENCODING', 'This runtime lacks the selected decoder. Save the file as UTF-8.');\n  }\n  let text;\n  try {\n    text = decoder.decode(bytes);\n  } catch {\n    const hint = encoding === 'auto' && !bom\n      ? 'Not valid UTF-8. Select GB18030 or another encoding manually.'\n      : 'Invalid bytes for the selected encoding. Check the file or save it as UTF-8.';\n    csvFail('DECODE_ERROR', hint);\n  }\n  csvCheckText(text);\n  return { text, encoding: selected };\n}\n\n// Sample 32 nonempty records, continuing when multiple delimiters still give\n// consistent widths. A decimal comma can otherwise win over the real delimiter.\nfunction csvDetectDelimiter(text) {\n  const samples = [];\n  let counts = [0, 0, 0, 0];\n  let candidates = [0, 1, 2, 3];\n  function record() {\n    if (samples.length \u003c 32) samples.push(counts);\n    candidates = candidates.filter(n => counts[n] > 0 && counts[n] === samples[0][n]);\n    counts = [0, 0, 0, 0];\n  }\n  // A quoted field can touch only a record boundary or its own delimiter.\n  function atQuote(ch) {\n    if (ch !== undefined && ch !== '\\r' && ch !== '\\n') {\n      candidates = candidates.filter(n => csvDelimiters[n] === ch);\n    }\n  }\n  let quoted = false;\n  let start = 0;\n  let fieldStart = true;\n  let i = 0;\n  for (; i \u003c text.length && (samples.length \u003c 32 || candidates.length > 1); i++) {\n    const ch = text[i];\n    if (quoted) {\n      if (ch === '\"') {\n        if (text[i + 1] === '\"') i++;\n        else {\n          quoted = false;\n          atQuote(text[i + 1]);\n        }\n      }\n      continue;\n    }\n    if (ch === '\\r' || ch === '\\n') {\n      if (i > start) record();\n      start = csvNextLine(text, i);\n      i = start - 1;\n      fieldStart = true;\n      continue;\n    }\n    if (fieldStart && ch === '\"') {\n      quoted = true;\n      atQuote(text[i - 1]);\n    }\n    const column = csvDelimiters.indexOf(ch);\n    if (column >= 0) counts[column]++;\n    fieldStart = column >= 0;\n  }\n  if (i === text.length && start \u003c text.length) record();\n  if (candidates.length > 1 && !quoted && samples.length) {\n    csvFail('AMBIGUOUS_DELIMITER', 'Multiple delimiters give consistent columns. Select comma, tab, semicolon or pipe explicitly.');\n  }\n  if (candidates.length === 1) return csvDelimiters[candidates[0]];\n  // For ragged or malformed input, keep the best sample so parsing can report\n  // a physical line number and a specific error.\n  const first = samples.find(row => row.some(count => count > 0));\n  if (!first) return ',';\n  let best = 0;\n  let consistency = 0;\n  for (let i = 0; i \u003c first.length; i++) {\n    if (!first[i]) continue;\n    const matches = samples.filter(row => row[i] === first[i]).length;\n    if (matches > consistency || (matches === consistency && first[i] > first[best])) {\n      best = i;\n      consistency = matches;\n    }\n  }\n  return csvDelimiters[best];\n}\n\nfunction csvDisplayHeaders(first, hasHeader) {\n  const used = new Set();\n  return first.map((raw, i) => {\n    const label = (hasHeader && raw.trim().replace(/\\s+/gu, ' ')) || `Column ${i + 1}`;\n    let name = label;\n    for (let suffix = 2; used.has(name); suffix++) name = `${label} (${suffix})`;\n    used.add(name);\n    return name;\n  });\n}\n\n/**\n * rows and lines always include the header when present. Only physically empty\n * lines outside quotes are skipped. A whitespace-only field is real data.\n * Use stripBOM: false after decodeCSV, which already handles the file BOM.\n */\nfunction parseCSV(text, options = {}) {\n  if (typeof text !== 'string') csvFail('INPUT_TYPE', 'CSV input must be text.');\n  const { delimiter: requested = 'auto', header = true, stripBOM = true } = options ?? {};\n  if (requested !== 'auto' && !csvDelimiters.includes(requested)) {\n    csvFail('INVALID_DELIMITER', 'Select comma, tab, semicolon or pipe as the delimiter.');\n  }\n  if (typeof header !== 'boolean') csvFail('INVALID_HEADER', 'Header must be true or false.');\n  if (typeof stripBOM !== 'boolean') csvFail('INVALID_BOM_OPTION', 'stripBOM must be true or false.');\n  csvCheckSize(text.length);\n  // Each UTF-16 code unit needs at most three UTF-8 bytes.\n  if (text.length > csvLimits.bytes / 3) csvCheckSize(new TextEncoder().encode(text).length);\n  if (stripBOM && text.charCodeAt(0) === 0xfeff) text = text.slice(1);\n  csvCheckText(text);\n  if (/^sep=[^\\r\\n](?:\\r\\n?|\\n|$)/iu.test(text)) {\n    csvFail('SEP_DIRECTIVE', 'Remove the first sep= directive from a copy of the file, then select the delimiter explicitly.');\n  }\n  const delimiter = requested === 'auto' ? csvDetectDelimiter(text) : requested;\n  const rows = [];\n  const lines = [];\n  let line = 1;\n  let i = 0;\n  let cells = 0;\n  while (i \u003c text.length) {\n    if (text[i] === '\\r' || text[i] === '\\n') {\n      i = csvNextLine(text, i);\n      line++;\n      continue;\n    }\n    if (rows.length >= csvLimits.records) {\n      csvFail('TOO_MANY_ROWS', `Line ${line} exceeds the 100,001 record limit, including the header.`, line);\n    }\n    const rowLine = line;\n    const row = [];\n    for (;;) {\n      if (row.length >= csvLimits.columns) {\n        csvFail('TOO_MANY_COLUMNS', `Record starting on line ${rowLine} exceeds 256 columns.`, rowLine);\n      }\n      if (++cells > csvLimits.cells) {\n        csvFail('TOO_MANY_CELLS', `Record starting on line ${rowLine} exceeds the 400,000 cell limit.`, rowLine);\n      }\n      if (text[i] === '\"') {\n        const openingLine = line;\n        let start = ++i;\n        let escaped = false;\n        let chunks;\n        while (i \u003c text.length) {\n          if (text[i] === '\"') {\n            if (text[i + 1] !== '\"') break;\n            escaped = true;\n            i += 2;\n            // Bound temporary allocations and flatten quote-heavy strings.\n            // Split only after a complete escape, never inside a quote pair.\n            if (i - start >= 65536) {\n              chunks ??= [];\n              chunks.push(text.slice(start, i).split('\"\"').join('\"'));\n              start = i;\n              escaped = false;\n            }\n          } else if (text[i] === '\\r' || text[i] === '\\n') {\n            i = csvNextLine(text, i);\n            line++;\n          } else {\n            i++;\n          }\n        }\n        if (i === text.length) {\n          csvFail('UNCLOSED_QUOTE', `Unclosed quoted field starting on line ${openingLine}.`, openingLine);\n        }\n        let value = text.slice(start, i++);\n        if (escaped) value = value.replace(/\"\"/g, '\"');\n        if (chunks) {\n          chunks.push(value);\n          value = chunks.join('');\n        }\n        row.push(value);\n        if (i \u003c text.length && text[i] !== delimiter && text[i] !== '\\r' && text[i] !== '\\n') {\n          csvFail('AFTER_QUOTE', `Expected a separator or line break after the closing quote on line ${line}.`, line);\n        }\n      } else {\n        const start = i;\n        while (i \u003c text.length && text[i] !== delimiter && text[i] !== '\\r' && text[i] !== '\\n') {\n          if (text[i] === '\"') {\n            csvFail('UNEXPECTED_QUOTE', `Unexpected quote in an unquoted field on line ${line}.`, line);\n          }\n          i++;\n        }\n        row.push(text.slice(start, i));\n      }\n      if (text[i] !== delimiter) break;\n      i++; // At EOF, one final empty field still belongs to this row.\n    }\n    if (rows.length && row.length !== rows[0].length) {\n      csvFail('ROW_WIDTH', `Record starting on line ${rowLine} has ${row.length} columns. Expected ${rows[0].length}. Check the delimiter.`, rowLine);\n    }\n    rows.push(row);\n    lines.push(rowLine);\n    if (i \u003c text.length) {\n      i = csvNextLine(text, i);\n      line++;\n    }\n  }\n  if (!rows.length) csvFail('EMPTY_INPUT', 'CSV has no records.');\n  return { rows, lines, headers: csvDisplayHeaders(rows[0], header), delimiter, hasHeader: header };\n}\n\n/** Lossless fixture serializer. Always quote, even a one-column empty record. */\nfunction encodeCSV(rows, delimiter = ',') {\n  if (!csvDelimiters.includes(delimiter)) csvFail('INVALID_DELIMITER', 'Unsupported CSV delimiter.');\n  return rows.map(row => row.map(value => `\"${value.replace(/\"/g, '\"\"')}\"`).join(delimiter)).join('\\r\\n');\n}\n\n// Key equality is exact, case-sensitive string equality. Only ASCII digit strings\n// are projected. Blank means exactly \"\", never whitespace, \"0\" or a missing row.\nconst onlyDigits = /^[0-9]+$/;\nconst numericLike = /^[+-]?(?:\\d[\\d,.]*|[.]\\d+)(?:[eE][+-]?\\d+)?$/;\nconst models = new Set(['excel', 'js']);\n\nfunction auditError(code, message) {\n  throw Object.assign(new Error(message), { code });\n}\n\nfunction convert(raw, model) {\n  if (!onlyDigits.test(raw)) {\n    const trimmed = raw.trim();\n    const uncertain = raw !== trimmed || numericLike.test(trimmed);\n    return { value: raw, reason: uncertain ? 'unsupported' : 'literal' };\n  }\n  // Removing zeros as text avoids a lossy intermediate Number in the Excel model.\n  const digits = raw.replace(/^0+/, '') || '0';\n  if (digits.length > 308) return { value: raw, reason: 'unsupported' };\n  const leading = digits !== raw;\n  let value, loss;\n  if (model === 'excel') {\n    value = digits.slice(0, 15).padEnd(digits.length, '0');\n    loss = 'precision';\n  } else {\n    // Render the *stored integer*, not the shortest decimal that round-trips.\n    // Non-negative integers in our 308-digit range always have finite projections.\n    value = BigInt(Number(digits)).toString();\n    loss = 'rounding';\n  }\n  const reason = value !== digits ? (leading ? 'both' : loss) : leading ? 'zeros' : 'same';\n  return { value, reason };\n}\n\nfunction project(raw, model = 'excel') {\n  if (!models.has(model)) auditError('BAD_MODEL', 'Select excel or js.');\n  if (typeof raw !== 'string') auditError('BAD_KEY', 'A key must be a string.');\n  return convert(raw, model);\n}\n\n// Find one concrete A × B pair that had different original keys. The first two\n// distinct B keys suffice for every possible A. This is linear even for a group\n// with hundreds of thousands of keys and billions of implied pairs.\nfunction witness(members) {\n  const left = members.find(m => m.a);\n  const right = members.find(m => m.b);\n  if (left !== right) return [left, right];\n  const secondRight = members.find(m => m.b && m !== left);\n  if (secondRight) return [left, secondRight];\n  return [members.find(m => m.a && m !== right), right];\n}\n\n/**\n * a and b are parseCSV results with a zero-based \"key\" column.\n * summary is a fixed allowlist of counts. groups contain private original data.\n * Products stay exact (at most 100001² pairs, well below MAX_SAFE_INTEGER).\n */\nfunction audit(a, b = null, model = 'excel') {\n  if (!models.has(model)) auditError('BAD_MODEL', 'Select excel or js.');\n  const pair = b != null;\n  const summary = {\n    model, files: pair ? 2 : 1, rows: 0, blankRows: 0, distinct: 0,\n    projectedDistinct: 0, changedRows: 0, unsupportedRows: 0, duplicateRows: 0,\n    collisionGroups: 0, lostKeys: 0, affectedRows: 0,\n    exactPairs: pair ? 0 : null, projectedPairs: pair ? 0 : null, extraPairs: pair ? 0 : null,\n  };\n  const original = new Map();\n  const stats = [];\n  for (const [side, source] of (pair ? [a, b] : [a]).entries()) {\n    if (!source || !Array.isArray(source.rows) || !Array.isArray(source.lines)\n        || source.rows.length !== source.lines.length || source.rows.length > 100001\n        || typeof source.hasHeader !== 'boolean') {\n      auditError('BAD_SOURCE', 'Use parsed CSV rows with matching source lines.');\n    }\n    const {rows, lines, hasHeader, key} = source;\n    if (!Number.isInteger(key) || key \u003c 0 || key >= (rows[0]?.length ?? 0)) {\n      auditError('BAD_COLUMN', 'Select an existing column.');\n    }\n    if (rows.length \u003c= Number(hasHeader)) auditError('NO_DATA', 'Add at least one data row.');\n    const file = { rows: 0, distinct: 0, duplicateRows: 0, blankRows: 0 };\n    const countKey = side ? 'b' : 'a';\n    const lineKey = side ? 'lb' : 'la';\n    for (let i = Number(hasHeader); i \u003c rows.length; i++) {\n      const raw = rows[i][key];\n      if (typeof raw !== 'string') auditError('BAD_KEY', 'A key must be a string.');\n      summary.rows++;\n      file.rows++;\n      if (raw === '') { summary.blankRows++; file.blankRows++; continue; }\n      let entry = original.get(raw);\n      if (!entry) {\n        entry = { raw, a: 0, b: 0, la: null, lb: null };\n        original.set(raw, entry);\n      }\n      if (!entry[countKey]) {\n        entry[lineKey] = lines[i];\n        file.distinct++;\n      } else {\n        file.duplicateRows++;\n        summary.duplicateRows++;\n      }\n      entry[countKey]++;\n    }\n    stats.push(file);\n  }\n\n  const buckets = new Map();\n  summary.distinct = original.size;\n  for (const entry of original.values()) {\n    const {value, reason} = convert(entry.raw, model);\n    const count = entry.a + entry.b;\n    entry.reason = reason;\n    if (reason === 'unsupported') summary.unsupportedRows += count;\n    let group = buckets.get(value);\n    if (!group) {\n      group = { value, members: [], a: 0, b: 0, exact: 0, extra: 0, changed: 0, duplicates: 0 };\n      buckets.set(value, group);\n    }\n    group.members.push(entry);\n    group.a += entry.a;\n    group.b += entry.b;\n    group.exact += entry.a * entry.b;\n    group.duplicates += Math.max(0, entry.a - 1) + Math.max(0, entry.b - 1);\n    if (value !== entry.raw) {\n      summary.changedRows += count;\n      group.changed += count;\n    }\n  }\n  summary.projectedDistinct = buckets.size;\n  summary.lostKeys = original.size - buckets.size;\n  const groups = [];\n  for (const group of buckets.values()) {\n    group.collision = group.members.length > 1;\n    if (group.collision) {\n      summary.collisionGroups++;\n      summary.affectedRows += group.a + group.b;\n    }\n    if (pair) {\n      group.extra = group.a * group.b - group.exact;\n      if (group.extra) group.example = witness(group.members);\n      summary.exactPairs += group.exact;\n      summary.projectedPairs += group.a * group.b;\n      summary.extraPairs += group.extra;\n    }\n    groups.push(group);\n  }\n  return { summary, stats, groups };\n}\n\n// Small, deliberately narrow OOXML writer. All data, including numeric-looking\n// headers, empty cells and formula-like strings, is stored as inline text.\nconst wbBytesLimit = 64 * 1024 * 1024;\nconst wbCellLimit = 400000;\nconst wbEncoder = new TextEncoder();\nconst wbBadXML = /[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\ud800-\\udfff\\ufffe\\uffff]/u;\nconst wbEscapeLike = /_[xX][0-9A-Fa-f]{4}_/;\n\nfunction wbFail(code, message, sheet, row, column) {\n  let location = sheet ? `Sheet ${sheet}` : '';\n  if (row) location += `, row ${row}, column ${column}`;\n  const error = new Error(location ? `${location}: ${message}` : message);\n  Object.assign(error, { name: 'WorkbookError', code, sheet, row, column });\n  throw error;\n}\n\nfunction wbColumn(n) {\n  let s = '';\n  while (n > 0) {\n    n--;\n    s = String.fromCharCode(65 + n % 26) + s;\n    n = Math.floor(n / 26);\n  }\n  return s;\n}\n\nfunction wbLayout(sheets) {\n  if (!Array.isArray(sheets) || sheets.length \u003c 1 || sheets.length > 3) {\n    wbFail('SHEET_COUNT', 'Provide one to three worksheets.');\n  }\n  const names = new Set();\n  let cells = 0;\n  return Array.from(sheets, (sheet, i) => {\n    const { name, rows, hasHeader = true } = sheet ?? {};\n    const index = i + 1;\n    if (typeof name !== 'string' || !name.trim() || name.length > 31 ||\n        /[\\\\/?*:[\\]\\t\\n\\r]|^'|'$/.test(name) || wbBadXML.test(name) ||\n        wbEscapeLike.test(name) || name.toUpperCase() === 'HISTORY' ||\n        names.has(name.toUpperCase())) {\n      wbFail('SHEET_NAME', 'Choose a valid, unique worksheet name.', index);\n    }\n    names.add(name.toUpperCase());\n    if (typeof hasHeader !== 'boolean') {\n      wbFail('SHEET_HEADER', 'hasHeader must be true or false.', index);\n    }\n    if (!Array.isArray(rows) || !rows.length || rows.length > 1048576) {\n      wbFail('ROW_COUNT', 'Expected 1 to 1048576 rows including the header.', index);\n    }\n    const count = Array.isArray(rows[0]) ? rows[0].length : 0;\n    if (!count || count > 16384) {\n      wbFail('COLUMN_COUNT', 'Expected 1 to 16384 columns.', index, 1, count ? 16385 : 1);\n    }\n    cells += count * rows.length;\n    if (cells > wbCellLimit) {\n      wbFail('TOO_MANY_CELLS', 'The workbook exceeds 400000 cells including headers.', index);\n    }\n    const columns = Array.from({ length: count }, (_, c) => wbColumn(c + 1));\n    const widths = new Array(count).fill(11);\n    for (let r = 0; r \u003c rows.length; r++) {\n      const row = rows[r];\n      if (!Array.isArray(row) || row.length !== count) {\n        const badColumn = Array.isArray(row) ? Math.min(count, row.length) + 1 : 1;\n        wbFail('ROW_WIDTH', 'All rows must have the same number of cells.', index, r + 1, badColumn);\n      }\n      for (let c = 0; c \u003c count; c++) {\n        const value = row[c];\n        if (typeof value !== 'string') {\n          wbFail('CELL_TYPE', 'Each cell must be a string.', index, r + 1, c + 1);\n        }\n        if (value.length > 32767) {\n          wbFail('CELL_LENGTH', 'The cell exceeds 32767 UTF-16 code units.', index, r + 1, c + 1);\n        }\n        if (wbBadXML.test(value)) {\n          wbFail('CELL_CHARACTER', 'The cell contains a character unsupported by XML.', index, r + 1, c + 1);\n        }\n        if (value.includes('\\n') && value.split('\\n').length > 254) {\n          wbFail('CELL_LINES', 'Excel allows at most 253 line feeds per cell.', index, r + 1, c + 1);\n        }\n        // Approximate the longest visible line, leaving space for filter buttons.\n        if (widths[c] >= 50) continue;\n        let line = 0;\n        for (const ch of value) {\n          if (ch === '\\r' || ch === '\\n') line = 0;\n          else line += ch === '\\t' ? 4 : ch >= '\\u2e80' ? 2 : 1;\n          widths[c] = Math.max(widths[c], Math.min(50, line + (hasHeader && !r ? 5 : 2)));\n          if (widths[c] >= 50) break;\n        }\n      }\n    }\n    return { name, rows, hasHeader, index, columns, widths, range: `A1:${columns.at(-1)}${rows.length}` };\n  });\n}\n\nconst wbXml = '\u003c?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>';\nconst wbMain = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';\nconst wbOffice = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';\nconst wbPackage = 'http://schemas.openxmlformats.org/package/2006/relationships';\nconst wbMime = 'application/vnd.openxmlformats-officedocument.spreadsheetml';\nconst wbEntities = { '&': '&amp;', '\u003c': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&apos;', '\\r': '&#13;' };\nconst wbUnescape = Object.fromEntries(Object.entries(wbEntities).map(([ch, s]) => [s, ch]));\nconst wbTextTag = '\u003ct xml:space=\"preserve\">';\n\nfunction wbEscape(value) {\n  return value.replace(/[&\u003c>\"'\\r]/g, ch => wbEntities[ch]);\n}\n\nfunction wbText(value) {\n  const text = wbEscape(value);\n  if (!wbEscapeLike.test(text)) return wbTextTag + text + '\u003c/t>';\n  // In an OOXML ST_Xstring, Excel may interpret _x0041_ as \"A\". An encoded\n  // underscore (_x005F_) in inline text is read literally by some readers.\n  // Split after the underscore so no individual text run contains an escape.\n  const runs = text.split(/(?\u003c=_)(?=[xX][0-9a-fA-F]{4}_)/);\n  return runs.map(run => '\u003cr>' + wbTextTag + run + '\u003c/t>\u003c/r>').join('');\n}\n\nconst wbStyles = wbXml + `\u003cstyleSheet xmlns=\"${wbMain}\">\n\u003cfonts count=\"2\">\n\u003cfont>\u003csz val=\"11\"/>\u003ccolor rgb=\"FF19383B\"/>\u003cname val=\"Calibri\"/>\u003c/font>\n\u003cfont>\u003cb/>\u003csz val=\"11\"/>\u003ccolor rgb=\"FFFFFFFF\"/>\u003cname val=\"Calibri\"/>\u003c/font>\n\u003c/fonts>\n\u003cfills count=\"4\">\n\u003cfill>\u003cpatternFill patternType=\"none\"/>\u003c/fill>\n\u003cfill>\u003cpatternFill patternType=\"gray125\"/>\u003c/fill>\n\u003cfill>\u003cpatternFill patternType=\"solid\">\u003cfgColor rgb=\"FF14635F\"/>\u003cbgColor indexed=\"64\"/>\u003c/patternFill>\u003c/fill>\n\u003cfill>\u003cpatternFill patternType=\"solid\">\u003cfgColor rgb=\"FFF0F8F7\"/>\u003cbgColor indexed=\"64\"/>\u003c/patternFill>\u003c/fill>\n\u003c/fills>\n\u003cborders count=\"1\">\u003cborder>\u003cleft/>\u003cright/>\u003ctop/>\u003cbottom/>\u003cdiagonal/>\u003c/border>\u003c/borders>\n\u003ccellStyleXfs count=\"1\">\u003cxf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/>\u003c/cellStyleXfs>\n\u003ccellXfs count=\"4\">\n\u003cxf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>\n${[2, 0, 3].map(fill =>\n  `\u003cxf numFmtId=\"49\" fontId=\"${fill === 2 ? 1 : 0}\" fillId=\"${fill}\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyNumberFormat=\"1\" applyAlignment=\"1\">\u003calignment vertical=\"center\" wrapText=\"1\"/>\u003c/xf>`\n).join('\\n')}\n\u003c/cellXfs>\n\u003ccellStyles count=\"1\">\u003ccellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/>\u003c/cellStyles>\n\u003c/styleSheet>`;\n\nfunction wbEntries(layout) {\n  const relation = (id, type, target) =>\n    `\u003cRelationship Id=\"rId${id}\" Type=\"${wbOffice}/${type}\" Target=\"${target}\"/>`;\n  const relationships = items => wbXml + `\u003cRelationships xmlns=\"${wbPackage}\">${items}\u003c/Relationships>`;\n  const part = (path, type) => `\u003cOverride PartName=\"/xl/${path}\" ContentType=\"${wbMime}.${type}+xml\"/>`;\n  const path = s => `worksheets/sheet${s.index}.xml`;\n  const types = wbXml + '\u003cTypes xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">' +\n    '\u003cDefault Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>' +\n    '\u003cDefault Extension=\"xml\" ContentType=\"application/xml\"/>' +\n    part('workbook.xml', 'sheet.main') + part('styles.xml', 'styles') +\n    layout.map(s => part(path(s), 'worksheet')).join('') + '\u003c/Types>';\n  const book = wbXml + `\u003cworkbook xmlns=\"${wbMain}\" xmlns:r=\"${wbOffice}\">` +\n    '\u003cbookViews>\u003cworkbookView/>\u003c/bookViews>\u003csheets>' +\n    layout.map(s => `\u003csheet name=\"${wbEscape(s.name)}\" sheetId=\"${s.index}\" r:id=\"rId${s.index}\"/>`).join('') +\n    '\u003c/sheets>\u003c/workbook>';\n  const links = layout.map(s => relation(s.index, 'worksheet', path(s))).join('') +\n    relation(layout.length + 1, 'styles', 'styles.xml');\n  return [\n    ['[Content_Types].xml', types],\n    ['_rels/.rels', relationships(relation(1, 'officeDocument', 'xl/workbook.xml'))],\n    ['xl/workbook.xml', book],\n    ['xl/_rels/workbook.xml.rels', relationships(links)],\n    ['xl/styles.xml', wbStyles],\n    ...layout.map(s => ['xl/' + path(s), s]),\n  ];\n}\n\nfunction wbStart(sheet) {\n  const cols = sheet.widths.map((w, i) =>\n    `\u003ccol min=\"${i + 1}\" max=\"${i + 1}\" width=\"${w}\" customWidth=\"1\"/>`).join('');\n  const view = sheet.hasHeader\n    ? '\u003csheetViews>\u003csheetView workbookViewId=\"0\">\u003cpane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\"/>' +\n      '\u003cselection pane=\"bottomLeft\" activeCell=\"A2\" sqref=\"A2\"/>\u003c/sheetView>\u003c/sheetViews>'\n    : '';\n  return wbXml + `\u003cworksheet xmlns=\"${wbMain}\">\u003cdimension ref=\"${sheet.range}\"/>` +\n    view +\n    `\u003csheetFormatPr defaultRowHeight=\"16\"/>\u003ccols>${cols}\u003c/cols>\u003csheetData>`;\n}\n\nfunction wbEnd(sheet) {\n  const filter = sheet.hasHeader && sheet.rows.length > 1 ? `\u003cautoFilter ref=\"${sheet.range}\"/>` : '';\n  return '\u003c/sheetData>' + filter + '\u003c/worksheet>';\n}\n\nfunction wbCellStart(column, row, hasHeader) {\n  const style = hasHeader && row === 1 ? 1 : 2 + (hasHeader ? row % 2 : (row - 1) % 2);\n  return `\u003cc r=\"${column}${row}\" s=\"${style}\" t=\"inlineStr\">\u003cis>`;\n}\n\n// Split only between cells. A large workbook never needs one huge XML string\n// and a second complete UTF-8 copy in memory at the same time during writing.\nfunction* wbChunks(sheet) {\n  if (typeof sheet === 'string') {\n    yield sheet;\n    return;\n  }\n  let xml = wbStart(sheet);\n  for (let r = 0; r \u003c sheet.rows.length; r++) {\n    xml += `\u003crow r=\"${r + 1}\">`;\n    for (let c = 0; c \u003c sheet.columns.length; c++) {\n      xml += wbCellStart(sheet.columns[c], r + 1, sheet.hasHeader) + wbText(sheet.rows[r][c]) + '\u003c/is>\u003c/c>';\n      if (xml.length >= 65536) {\n        yield xml;\n        xml = '';\n      }\n    }\n    xml += '\u003c/row>';\n  }\n  yield xml + wbEnd(sheet);\n}\n\n// A ZIP with stored (uncompressed) entries, deterministic timestamps, UTF-8\n// filenames and no extensions. Sizes and CRCs are present in both headers.\nconst wbCrcTable = Uint32Array.from({ length: 256 }, (_, n) => {\n  for (let k = 0; k \u003c 8; k++) n = (n >>> 1) ^ ((n & 1) ? 0xedb88320 : 0);\n  return n;\n});\n\nfunction wbCrc(bytes, start = 0) {\n  let n = ~start;\n  for (let i = 0; i \u003c bytes.length; i++) n = (n >>> 8) ^ wbCrcTable[(n ^ bytes[i]) & 255];\n  return (~n) >>> 0;\n}\n\nfunction wbHeader(name, size, crc, offset, central) {\n  const filename = wbEncoder.encode(name);\n  const base = central ? 46 : 30;\n  const bytes = new Uint8Array(base + filename.length);\n  const view = new DataView(bytes.buffer);\n  const d = central ? 2 : 0;\n  view.setUint32(0, central ? 0x02014b50 : 0x04034b50, true);\n  if (central) {\n    view.setUint16(4, 20, true);\n    view.setUint32(42, offset, true);\n  }\n  view.setUint16(4 + d, 20, true);\n  view.setUint16(6 + d, 0x0800, true);\n  view.setUint16(12 + d, 0x0021, true); // 1980-01-01\n  view.setUint32(14 + d, crc, true);\n  view.setUint32(18 + d, size, true);\n  view.setUint32(22 + d, size, true);\n  view.setUint16(26 + d, filename.length, true);\n  bytes.set(filename, base);\n  return bytes;\n}\n\nfunction wbFooter(count, size, offset) {\n  const bytes = new Uint8Array(22);\n  const view = new DataView(bytes.buffer);\n  view.setUint32(0, 0x06054b50, true);\n  view.setUint16(8, count, true);\n  view.setUint16(10, count, true);\n  view.setUint32(12, size, true);\n  view.setUint32(16, offset, true);\n  return bytes;\n}\n\n/** Write 1–3 rectangular sheets of strings. Set hasHeader: false on a sheet\n * to keep row one unstyled as a header, unfrozen and without autofilter. */\nfunction writeWorkbook(sheets) {\n  const entries = wbEntries(wbLayout(sheets));\n  const parts = [];\n  const directory = [];\n  let length = 0;\n  let directorySize = 0;\n  for (const [path, content] of entries) {\n    let size = 0;\n    let crc = 0;\n    const chunks = [];\n    for (const xml of wbChunks(content)) {\n      const bytes = wbEncoder.encode(xml);\n      size += bytes.length;\n      if (length + size + directorySize + 22 > wbBytesLimit) {\n        wbFail('WORKBOOK_SIZE', 'The output workbook exceeds 64 MiB. Export fewer rows or columns.');\n      }\n      chunks.push(bytes);\n      crc = wbCrc(bytes, crc);\n    }\n    const local = wbHeader(path, size, crc, length, false);\n    const central = wbHeader(path, size, crc, length, true);\n    parts.push(local, ...chunks);\n    directory.push(central);\n    directorySize += central.length;\n    length += local.length + size;\n  }\n  const total = length + directorySize + 22;\n  if (total > wbBytesLimit) wbFail('WORKBOOK_SIZE', 'The output workbook exceeds 64 MiB.');\n  const result = new Uint8Array(total);\n  let offset = 0;\n  for (const part of [...parts, ...directory, wbFooter(entries.length, directorySize, length)]) {\n    result.set(part, offset);\n    offset += part.length;\n  }\n  return result;\n}\n\nfunction wbCheckSheet(data, sheet) {\n  // Decode incrementally, so a single non-ASCII cell doesn't require a\n  // second, UTF-16-sized copy of a potentially 64 MiB sheet.\n  const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });\n  let cursor = 0;\n  let xml = '';\n  let pos = 0;\n  let row = 1;\n  let column = 1;\n  function invalid() {\n    wbFail('WORKBOOK_MISMATCH', 'Stored cell or worksheet layout differs from the source.', sheet.index, row, column);\n  }\n  function refill() {\n    const end = Math.min(cursor + 65536, data.length);\n    try {\n      xml = xml.slice(pos) + decoder.decode(data.subarray(cursor, end), { stream: end \u003c data.length });\n    } catch {\n      invalid();\n    }\n    pos = 0;\n    cursor = end;\n  }\n  function has(tag) {\n    while (pos + tag.length > xml.length && cursor \u003c data.length) refill();\n    return xml.startsWith(tag, pos);\n  }\n  function expect(tag) {\n    if (!has(tag)) invalid();\n    pos += tag.length;\n  }\n  function readText() {\n    expect(wbTextTag);\n    let end = xml.indexOf('\u003c', pos);\n    while (end \u003c 0) {\n      if (cursor >= data.length || xml.length - pos > 32767 * 6) invalid();\n      refill();\n      end = xml.indexOf('\u003c', pos);\n    }\n    const raw = xml.slice(pos, end);\n    pos = end;\n    expect('\u003c/t>');\n    const value = raw.replace(/&(?:amp|lt|gt|quot|apos|#13);/g, s => wbUnescape[s]);\n    if (wbEscapeLike.test(raw) || wbEscape(value) !== raw) invalid();\n    return value;\n  }\n\n  expect(wbStart(sheet));\n  for (let r = 0; r \u003c sheet.rows.length; r++) {\n    row = r + 1;\n    column = 1;\n    expect(`\u003crow r=\"${row}\">`);\n    for (let c = 0; c \u003c sheet.columns.length; c++) {\n      column = c + 1;\n      expect(wbCellStart(sheet.columns[c], row, sheet.hasHeader));\n      let value = '';\n      if (has('\u003cr>')) {\n        do {\n          expect('\u003cr>');\n          value += readText();\n          expect('\u003c/r>');\n        } while (has('\u003cr>'));\n      } else {\n        value = readText();\n      }\n      if (value !== sheet.rows[r][c]) invalid();\n      expect('\u003c/is>\u003c/c>');\n    }\n    expect('\u003c/row>');\n  }\n  expect(wbEnd(sheet));\n  if (pos !== xml.length || cursor !== data.length) invalid();\n}\n\n/**\n * Read back only this writer's freshly generated bytes. Not an XLSX importer.\n * Never use with third-party or untrusted archives. CRC checks detect accidental\n * corruption. The cell comparison also checks the actual source text and type.\n * Row and cell totals include all headers and explicit empty cells.\n */\nfunction verifyWorkbook(bytes, sheets) {\n  const invalid = () => wbFail('WORKBOOK_INVALID', 'Generated workbook is incomplete or corrupt.');\n  if (!(bytes instanceof Uint8Array) || bytes.length > wbBytesLimit || bytes.length \u003c 22) invalid();\n  const entries = wbEntries(wbLayout(sheets));\n  const counts = { sheets: 0, rows: 0, cells: 0 };\n  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);\n  const directory = [];\n  function check(offset, expected) {\n    if (offset + expected.length > bytes.length) invalid();\n    for (let i = 0; i \u003c expected.length; i++) {\n      if (bytes[offset + i] !== expected[i]) invalid();\n    }\n    return offset + expected.length;\n  }\n\n  let offset = 0;\n  for (const [name, content] of entries) {\n    if (offset + 30 > bytes.length) invalid();\n    const crc = view.getUint32(offset + 14, true);\n    const size = view.getUint32(offset + 18, true);\n    directory.push(wbHeader(name, size, crc, offset, true));\n    const start = check(offset, wbHeader(name, size, crc, offset, false));\n    offset = start + size;\n    if (offset > bytes.length) invalid();\n    const data = bytes.subarray(start, offset);\n    if (wbCrc(data) !== crc) invalid();\n    if (typeof content === 'string') {\n      if (check(start, wbEncoder.encode(content)) !== offset) invalid();\n    } else {\n      wbCheckSheet(data, content);\n      counts.sheets++;\n      counts.rows += content.rows.length;\n      counts.cells += content.rows.length * content.columns.length;\n    }\n  }\n  const start = offset;\n  for (const record of directory) offset = check(offset, record);\n  offset = check(offset, wbFooter(entries.length, offset - start, start));\n  if (offset !== bytes.length) invalid();\n  return counts;\n}\n\n// This workbook contains private keys and source locations. Build it only on\n// explicit request, using the complete audit groups, never truncated previews.\nfunction reviewFail(code, message) {\n  throw Object.assign(new Error(message), { name: 'ReviewError', code });\n}\n\nfunction reviewCheckLimit(rows) {\n  if (rows * 6 > 400000) {\n    reviewFail('TOO_MANY_CELLS', 'The review exceeds 400,000 cells including its header.');\n  }\n}\n\n/** Return one text-only worksheet, ordered by input file and original record. */\nfunction reviewSheets(files, report, lang = 'en') {\n  const { summary, groups } = report;\n  if (files.length !== summary.files || ![1, 2].includes(files.length)) {\n    reviewFail('BAD_SOURCE', 'Use the same files that produced the audit.');\n  }\n  const zh = lang === 'zh';\n  const model = summary.model === 'js' ? 'JS Number' : 'Excel';\n  const header = zh\n    ? ['文件', '起始行号', '原始编号', '转换值（' + model + '）', '原因', '额外匹配行数']\n    : ['File', 'Source line', 'Original ID', 'Projected ID (' + model + ')', 'Reason', 'Extra matches'];\n  const pair = files.length === 2;\n  const blank = ['', zh ? '空编号' : 'Blank ID', pair ? '0' : ''];\n  const lookup = files.map(() => new Map());\n\n  // Count flagged occurrences before expanding repeats into rows. A group can\n  // imply billions of pairs, but only two per-ID count differences are needed.\n  let size = 1 + summary.blankRows;\n  reviewCheckLimit(size);\n  for (const group of groups) {\n    for (const member of group.members) {\n      for (let side = 0; side \u003c files.length; side++) {\n        const count = side ? member.b : member.a;\n        if (!count) continue;\n        const reasons = [];\n        if (group.collision) reasons.push(zh ? '编号合并' : 'Collision');\n        if (member.raw !== group.value) reasons.push(zh ? '编号改写' : 'Changed');\n        if (count > 1) reasons.push(zh ? '源文件内重复' : 'Duplicate in file');\n        if (member.reason === 'unsupported') {\n          reasons.push(zh ? '保留原文，需人工核对' : 'Kept as text, check manually');\n        }\n        if (!reasons.length) continue;\n        size += count;\n        reviewCheckLimit(size);\n        const extra = side ? group.a - member.a : group.b - member.b;\n        lookup[side].set(member.raw, [group.value, reasons.join(zh ? '、' : ' + '), pair ? String(extra) : '']);\n      }\n    }\n  }\n\n  const rows = [header];\n  for (const [side, file] of files.entries()) {\n    for (let i = Number(file.hasHeader); i \u003c file.rows.length; i++) {\n      const raw = file.rows[i][file.key];\n      const detail = raw === '' ? blank : lookup[side].get(raw);\n      if (!detail) continue;\n      rows.push([side ? 'B' : 'A', String(file.lines[i]), raw, ...detail]);\n    }\n  }\n  return [{ name: 'Review', rows, hasHeader: true }];\n}\n\n\nfunction sessionFail(code) {\n  throw Object.assign(new Error(code), {code});\n}\nfunction readInput(input) {\n  const {text, encoding} = input.bytes\n    ? decodeCSV(input.bytes, {encoding: input.encoding})\n    : {text:input.text, encoding:'utf-8'};\n  const data = parseCSV(text, {header:input.header, delimiter:input.delimiter, stripBOM:!input.bytes});\n  return {...data, key:input.key ?? 0, encoding};\n}\n\n// Keep the complete keys in the worker. Return bounded excerpts to the DOM.\n// Middle clipping must never affect identity, search, exports, or arithmetic.\nfunction excerpt(text, limit = 120) {\n  if (text.length \u003c= limit) return text;\n  const edge = Math.floor((limit - 1) / 2);\n  return text.slice(0,edge).replace(/[\\uD800-\\uDBFF]$/, '') + '…'\n    + text.slice(-edge).replace(/^[\\uDC00-\\uDFFF]/, '');\n}\nfunction metadata(file) {\n  const offset = Number(file.hasHeader);\n  if (file.rows.length === offset) sessionFail('NO_DATA');\n  return {\n    headers: file.headers.map(s => excerpt(s, 75)),\n    key:file.key, total:file.rows.length - offset, delimiter:file.delimiter,\n    encoding:file.encoding, preview:file.rows.slice(offset, offset + 3).map(row=>row.map(s=>excerpt(s,50)))\n  };\n}\nfunction limitedMember(m) {\n  return { ...m, raw:excerpt(m.raw, 330), clipped:m.raw.length > 330 };\n}\nfunction presentGroup(g, index, offset = 0, size = 3) {\n  return {\n    index, value:excerpt(g.value, 330), clipped:g.value.length > 330,\n    extra:g.extra, exact:g.exact, changed:g.changed, duplicates:g.duplicates,\n    total:g.members.length, a:g.a, b:g.b, collision:g.collision,\n    members:g.members.slice(offset,offset + size).map(limitedMember),\n    example:(g.example ?? g.members.slice(0,2)).map(limitedMember),\n  };\n}\nfunction order(a,b) {\n  return b.extra - a.extra || b.members.length - a.members.length ||\n    (b.a + b.b) - (a.a + a.b);\n}\nfunction filtered(groups) {\n  const byType = {collision:[], changed:[], duplicate:[], unsupported:[], all:[]};\n  for (const [i,g] of groups.entries()) {\n    if (g.collision) byType.collision.push(i);\n    if (g.changed) byType.changed.push(i);\n    if (g.duplicates) byType.duplicate.push(i);\n    if (g.members.some(m=>m.reason === 'unsupported')) byType.unsupported.push(i);\n    byType.all.push(i);\n  }\n  byType.collision.sort((i,j)=>order(groups[i],groups[j]));\n  return byType;\n}\n\nfunction createSession() {\n  let files = [], report = null, filters = null;\n  function run(nextFiles, model) {\n    const result = audit(nextFiles[0], nextFiles[1], model);\n    // Commit after success. An invalid draft must never replace a good audit.\n    files = nextFiles;\n    report = result;\n    filters = filtered(report.groups);\n    const counts = Object.fromEntries(Object.entries(filters).map(([k,v]) => [k,v.length]));\n    const active = ['collision','changed','unsupported','duplicate','all'].find(k=>counts[k]) ?? 'all';\n    return { summary:report.summary, counts, stats:report.stats, files:files.map(metadata), active };\n  }\n  return function handle({type, data={}}) {\n    if (type === 'preview') return metadata(readInput(data));\n    if (type === 'run') {\n      if (![1,2].includes(data.files?.length)) sessionFail('BAD_SOURCE');\n      return run(data.files.map(readInput),data.model);\n    }\n    if (!report) sessionFail('NO_DATA');\n    const {groups} = report;\n    if (type === 'switch') return run(files, data.model);\n    if (type === 'list') {\n      const {filter, query='', page=0} = data;\n      if (!Object.hasOwn(filters,filter)) sessionFail('BAD_FILTER');\n      let indexes = filters[filter];\n      if (query) indexes = indexes.filter(i => groups[i].value.includes(query)\n        || groups[i].members.some(m => m.raw.includes(query)));\n      const start = page * 10;\n      return { total:indexes.length, items:indexes.slice(start,start+10).map(i=>presentGroup(groups[i], i)) };\n    }\n    if (type === 'example') {\n      let set = filters.collision;\n      if (!set.length) set = filters.changed;\n      if (!set.length) set = filters.duplicate;\n      if (!set.length) set = filters.unsupported;\n      if (!set.length) set = filters.all;\n      const i = set[data.page ?? 0];\n      return {count:set.length, group:i == null ? null : presentGroup(groups[i],i)};\n    }\n    if (type === 'detail') {\n      const {index, page=0} = data;\n      const group = groups[index];\n      if (!group) sessionFail('BAD_GROUP');\n      return presentGroup(group,index,page*20,20);\n    }\n    if (type === 'sources') {\n      const {index, page=0} = data;\n      const group = groups[index];\n      if (!group) sessionFail('BAD_GROUP');\n      const keys = new Set(group.members.map(m=>m.raw));\n      const result = [];\n      let hits = 0;\n      for (const [side,f] of files.entries()) {\n        for (let row = +f.hasHeader; row \u003c f.rows.length; row++) {\n          const key = f.rows[row][f.key];\n          if (!keys.has(key)) continue;\n          if (hits++ \u003c page * 30) continue;\n          result.push({side, line:f.lines[row], raw:excerpt(key, 330), clipped:key.length > 330});\n          if (result.length === 30) break;\n        }\n        if (result.length === 30) break;\n      }\n      return {items:result, total:group.a+group.b};\n    }\n    if (type === 'export') {\n      const sheets = data.review ? reviewSheets(files,report,data.lang) :\n        files.map((f,i)=>({name:i?'File B':'File A',rows:f.rows,hasHeader:f.hasHeader}));\n      const bytes = writeWorkbook(sheets);\n      const stats = verifyWorkbook(bytes, sheets);\n      return {bytes,stats};\n    }\n    sessionFail('BAD_REQUEST');\n  };\n}\n\n\nconst handle = createSession();\nself.onmessage = event => {\n  const {id} = event.data;\n  try {\n    const result = handle(event.data);\n    self.postMessage({id, result}, result.bytes ? [result.bytes.buffer] : []);\n  } catch (err) {\n    const {code, line, row, column, sheet} = err ?? {};\n    self.postMessage({id, error:{code:code || 'UNKNOWN', line, row, column, sheet}});\n  }\n};\n";
+const sampleData={"orders":"order_id,region,batch\n00123,North,A1\n123,South,A2\n1234567890123451,East,A3\n1234567890123459,West,A4\n9007199254740992,North,A5\n9007199254740993,South,A6\n99999999999999999,East,A7\n100000000000000000,West,A8\nX-07,North,A9\nX-07,North,A10\n00987,West,A11\n","shipments":"reference,shipment\n123,S1\n00123,S2\n1234567890123459,S3\n1234567890123451,S4\n9007199254740993,S5\n100000000000000000,S6\nX-07,S7\n987,S8\n"};
+const words = {
+  local:['Files stay on this device','文件仅在本机处理'],
+  title:['Which IDs could get mixed up?','哪些编号会被误认成同一个？'],
+  subtitle:['Check a CSV or compare two tables before a spreadsheet turns IDs into numbers.','在表格把编号转成数字之前，检查一列编号，或找出两张表里可能多配的记录。'],
+  import:['Import or paste','导入或粘贴'],
+  export:['Export XLSX','导出 XLSX'],
+  edit:['Review files and choose the ID columns','预览文件，选择要核对的编号列'],
+  reset:['Clear & reset','清除并重置'],
+  demo:['Sample data','示例数据'],
+  custom:['Local data','本地数据'],
+  orders:['Orders','订单'],
+  shipments:['Shipments','发货'],
+  simulate:['Simulate','模拟转换'],
+  excel:['Excel · 15 digits','Excel · 15 位'],
+  before:['Exact text','原始文本'],
+  afterExcel:['Excel model','Excel 模拟'],
+  afterJS:['JS Number','JS Number'],
+  more:['extra matches','额外匹配'],
+  fewer:['distinct IDs lost','不同编号减少'],
+  noExtra:['No extra matches','未发现额外匹配'],
+  noLost:['No IDs merged','未发现编号合并'],
+  sPairs:['{0} original pairs → {1} after conversion','原有 {0} 对 → 转换后 {1} 对'],
+  sIDs:['{0} distinct IDs → {1} after conversion','原有 {0} 个不同编号 → 转换后 {1} 个'],
+  cross:['A new match after conversion','转换后才匹配的两行'],
+  merged:['Two IDs become one','两个编号变成同一个'],
+  changedOne:['An ID changes','一个被改写的编号'],
+  duplicateOne:['Repeated in the original','原表中已有重复'],
+  literalOne:['A value kept as text','按原文保留的值'],
+  empty:['No nonempty IDs in this column.','这一列没有非空编号。'],
+  row:['line {0}','第 {0} 行'],
+  lines:['View lines','查看原行'],
+  same:['Both become','都会变成'],
+  result:['After conversion','转换结果'],
+  zeros:['Leading zeros disappear.','开头的零被去掉了。'],
+  precision:['Digits after the 15th become zeros.','第 15 位有效数字之后被补成了零。'],
+  rounding:['Binary64 rounds different integers to one value.','二进制浮点舍入使不同整数变成同一个值。'],
+  roundingOne:['Binary64 rounds this integer.','二进制浮点舍入改变了这个整数。'],
+  both:['Both leading zeros and precision matter here.','这里同时涉及前导零和精度变化。'],
+  literal:['The model keeps this ID unchanged.','这个模型保留了原编号。'],
+  repeatWhy:['These repeated entries already exist in the source.','这些记录在原表里已经重复。'],
+  manual:['Outside this model. Check the original formatting.','超出模拟范围，请核对原始格式。'],
+  prev:['Previous','上一项'],next:['Next','下一项'],close:['Close','关闭'],
+  review:['Inspect the IDs','逐组核对'],
+  reduced:['{0} distinct IDs → {1} after conversion','原文 {0} 个不同编号 → 转换后 {1} 个'],
+  report:['Counts report','统计报告'],
+  reviewFile:['Review XLSX','核对清单 XLSX'],
+  reviewTip:['Download flagged IDs, source lines, reasons and extra matches. Contains original data.','下载需要核对的原始编号、所在行、原因与多配次数。含原始数据。'],
+  reviewNote:['Review XLSX lists every flagged row, including blank IDs and repeats. For a two-file join, sum extra matches for file A only. The same pairs also appear from B’s perspective. The review includes original IDs. Please keep it private.','核对清单包含所有需要检查的行，包括空编号和重复项。双表核对时，只加总 A 表的额外匹配行数即可。B 表也会从另一侧列出同一批行对。清单含原始编号，请妥善保管。'],
+  reviewLimit:['The review exceeds 66,665 flagged rows. Split your input, or use Export XLSX to keep the originals.','需核对的记录超过 66,665 行。请拆分输入，或使用导出 XLSX 保存原文。'],
+  collision:['Collisions','编号合并'],changed:['Changed','值有变化'],duplicate:['Original repeats','原本重复'],unsupported:['Check manually','需人工核对'],all:['All','全部'],
+  search:['Search ID','搜索编号'],
+  output:['After conversion','转换后的值'],input:['Original IDs','原始编号'],
+  file:['File {0}','文件 {0}'],pasted:['Pasted {0}','粘贴内容 {0}'],
+  addition:['Extra pairs','多配行对'],loss:['IDs lost','减少的编号数'],
+  rows:['{0} rows','{0} 行'],added:['+ {0} more','另有 {0} 个'],
+  showing:['{0}–{1} of {2} groups','第 {0}–{1} 组，共 {2} 组'],
+  noResults:['No matching groups.','没有符合条件的组。'],
+  lineCount:['Each group shares one projected value.','每组对应一个转换后的值。'],
+  disclaimer:['This is an integer simulation. Import settings can change the outcome. Use the original file. Digits that are already gone cannot be recovered.','这里只模拟整数编号转换，实际结果会受导入设置影响。请使用原始文件，已经丢失的数字无法恢复。'],
+  blankNote:['{0} empty keys skipped.','已排除 {0} 行空编号。'],
+  manualNote:['{0} keys kept as written because of whitespace, numeric formatting or length. Review them manually.','有 {0} 行包含首尾空白、其他数值格式或过长编号。已保留原文，请人工核对。'],
+  nocross:['Some IDs collide within the same file even though there are no extra matches between files.','跨表没有多配，但同一文件内有不同编号合并。'],
+  changedOnly:['{0} rows change even though no distinct IDs merge in these files.','这批数据里没有不同编号被合并，但有 {0} 行编号会被改写。'],
+  clipped:['Long values appear abbreviated. The original data is used for counts and export.','长值已缩略显示，统计和导出均使用完整原文。'],
+  about:['How this works','计算方法'],
+  feedback:['Give feedback','反馈问题'],
+  offline:['Download offline HTML','下载离线网页版'],
+  loading:['Loading the sample locally…','正在本机加载示例…'],
+  busy:['Checking…','核对中…'],saving:['Verifying…','回读验证中…'],
+  saved:['Verified {0} cells across {1} sheets. Download started.','已回读核对 {1} 张表的 {0} 个单元格，开始下载。'],
+  failure:['This action could not finish. Check your data and try again.','操作未能完成，请检查数据后重试。'],
+  unavailable:['The local worker could not start. Open this page in a current browser with JavaScript enabled.','无法启动本地计算，请在启用 JavaScript 的新版浏览器里打开此页面。'],
+  single:['One file','单表检查'],join:['Compare two','双表核对'],
+  importTitle:['Choose your files and ID columns','选择文件和要核对的编号列'],
+  browse:['Choose file','选择文件'],
+  drop:['Drop one CSV or TSV here, or paste a table.','把一份 CSV 或 TSV 拖到这里，或粘贴表格。'],
+  replace:['Use pasted text','改用粘贴'],
+  delimiter:['Separator','分隔符'],encoding:['File encoding','文件编码'],
+  auto:['Auto','自动'],comma:['Comma ,','逗号 ,'],tab:['Tab','制表符'],semi:['Semicolon ;','分号 ;'],pipe:['Pipe |','竖线 |'],
+  header:['First row is a header','首行为列名'],
+  key:['ID column','编号列'],
+  chooseColumn:['Your previous column changed. Select the ID column again.','上次所选列已发生变化，请重新选择编号列。'],
+  peek:['First values','前几项'],
+  check:['Check IDs','开始核对'],
+  limits:['Up to 8 MiB per file. Check the preview before continuing. No data is uploaded.','每份上限 8 MiB。请核对预览和列名，文件不会上传。'],
+  choose:['Choose a file or paste data.','请选择文件或粘贴数据。'],
+  onlyOne:['Choose one file per panel.','每个区域一次只能放一份文件。'],
+  refresh:['Updating preview…','正在更新预览…'],
+  detail:['Where this value comes from','这个值来自哪些行'],
+  keyGroup:['Distinct originals','按原编号汇总'],rowGroup:['All source lines','逐行查看'],
+  countHelp:['Counts and first physical line per file. A quoted field may span several lines.','下表显示次数和第一次出现的原文件行号。引号内换行也计入行号。'],
+  pairHelp:['{0} × {1} possible pairs − {2} exact matches = {3} extra pairs.','{0} × {1} 个可能行对 − {2} 对原文匹配 = 多配 {3} 对。'],
+  singleHelp:['{0} different IDs are represented by this one value.','这个值对应 {0} 个不同的原始编号。'],
+  sourceCol:['Source file','来源'],number:['Line','行号'],
+  counts:['{0}× · line {1}','{0} 次 · 第 {1} 行'],
+  pages:['Page {0} of {1}','第 {0} 页，共 {1} 页'],
+  reportInfo:['The report below contains only counts and the selected model. Review it before sharing. The XLSX file contains every original cell, including private data.','下面的报告只包含数量和所选模型，分享前请先核对。XLSX 工作簿会包含所有原始单元格，可能涉及隐私。'],
+  copy:['Copy counts','复制统计'],copied:['Copied','已复制'],manualCopy:['Select the text and copy manually.','请选中内容后手动复制。'],
+  saveReport:['Save Markdown','下载 Markdown'],
+  askFeedback:['Report an issue on GitHub','在 GitHub 反馈'],
+  publicNote:['GitHub issues are public. Use made-up examples. Do not attach your original file, IDs or screenshots of private data.','GitHub 反馈会公开。请用虚构数据举例，不要上传原文件、真实编号或含隐私的截图。'],
+  whyTitle:['What changes an ID?','为什么编号会变？'],
+  whyText:['Only ASCII digits are simulated. Leading zeros are removed. The Excel model keeps the first 15 significant digits and replaces later digits with zeros. JS Number uses binary64 and shows its stored integer exactly. Signed values, decimals, scientific notation, edge whitespace and numbers over 308 significant digits stay literal for manual review.','只模拟由 0 到 9 组成的非负整数编号，去掉前导零。Excel 模型保留前 15 位有效数字，其后补零。JS Number 使用双精度浮点数，显示实际存储的整数。带正负号、小数、科学计数法、首尾空白或超过 308 位有效数字的数值保留原文，需人工核对。'],
+  mathTitle:['What counts as an extra pair?','多配行对是怎么算的？'],
+  mathText:['For each projected value, multiply its row count in A by its row count in B. Subtract pairs whose original IDs already matched exactly. This is a many-to-many inner join. Repeats in one file are counted separately. Empty keys never match. Case, spaces and Unicode are preserved.','对每个转换后的值，用 A 表行数乘 B 表行数，再减去原始编号完全相同的行对数。这里按多对多内连接统计。原表内重复单独计数，空编号不参与匹配。大小写、空格和 Unicode 均按原文保留。'],
+  privacyTitle:['Files, exports and privacy','本机处理与导出'],
+  privacyText:['The page uses a local browser worker. No uploads, analytics, account or saved history. The XLSX download writes the original values as text, then reads each cell back before offering the file. Up to 400,000 cells across sheets, 64 MiB total. External links open only when clicked.','页面在浏览器本地计算，不上传数据，不做访问统计，不保存历史。导出时将原始值作为文本写入 XLSX，再逐格回读核对。工作簿最多 40 万个单元格、64 MiB。只有主动点击外部链接才会跳转。'],
+  sampleFiles:['Download the example CSVs','下载示例 CSV'],
+  whatNext:['Keep ID columns as text when importing, or use Export XLSX to preserve the original text in every column.','导入表格时把编号列设为文本，或直接导出 XLSX，让每列都保留原始文本。'],
+  showDemo:['Load example','载入示例'],
+  model:['Model','模型'],files:['Files','文件数'],totalRows:['Rows across files','总数据行数'],
+  blankRows:['Empty keys excluded','已排除的空编号行数'],distinct:['Distinct original IDs','原始不同编号数'],
+  projectedDistinct:['Distinct converted IDs','转换后不同编号数'],changedRows:['Changed rows','编号有变化的行数'],
+  unsupportedRows:['Rows for manual review','需人工核对的行数'],duplicateRows:['Repeat rows within files','各文件内重复的额外行数'],
+  collisionGroups:['Collision groups','编号合并组数'],lostKeys:['Distinct IDs lost','减少的不同编号数'],
+  affectedRows:['Rows in collision groups','合并组内行数'],exactPairs:['Exact pairs','按原文匹配的行对数'],
+  projectedPairs:['Projected pairs','转换后匹配的行对数'],extraPairs:['Extra pairs','额外行对数'],
+  EMPTY_INPUT:['The input is empty.','内容为空。'],
+  NO_DATA:['No data below the header. Add rows or turn off the header option.','列名下没有数据。请添加内容或关闭首行为列名。'],
+  BAD_COLUMN:['Select an existing column.','请重新选择已有列。'],
+  TOO_LARGE:['Each file must be at most 8 MiB.','每份文件不能超过 8 MiB。'],
+  TOO_MANY_CELLS:['Limit of 400,000 cells exceeded.','超出 40 万个单元格的上限。'],
+  TOO_MANY_ROWS:['Limit of 100,001 records including headers.','含表头最多 100,001 条记录。'],
+  TOO_MANY_COLUMNS:['More than 256 columns.','列数超过 256。'],
+  ROW_WIDTH:['Column counts differ. Check separators and quotes.','各行列数不一致，请检查分隔符和引号。'],
+  AMBIGUOUS_DELIMITER:['Several separators fit. Select the correct one manually.','多种分隔符都能成立，请手动选择正确的一种。'],
+  SEP_DIRECTIVE:['Remove the Excel sep= instruction and select a separator manually.','请移除首行 Excel 的 sep= 指令，再手动选择分隔符。'],
+  UNCLOSED_QUOTE:['Unclosed quoted field.','引号没有闭合。'],
+  AFTER_QUOTE:['Check the characters after a closing quote.','结束引号后有意外字符。'],
+  UNEXPECTED_QUOTE:['Unexpected quote in a field.','字段内有多余的引号。'],
+  NUL_CHARACTER:['Unexpected NUL. Check the encoding.','发现空字符，请检查文件编码。'],
+  DECODE_ERROR:['Cannot decode the file. Try GB18030 or choose the correct encoding.','无法解码，请尝试 GB18030 或选择正确的文件编码。'],
+  ENCODING_MISMATCH:['Encoding conflicts with the file marker. Select Auto.','编码和文件标记冲突，请选择自动。'],
+  UNSUPPORTED_ENCODING:['Unsupported encoding. Save as UTF-8.','编码不受支持，请另存为 UTF-8。'],
+  INVALID_UNICODE:['Invalid Unicode. Save as UTF-8.','无效的 Unicode，请另存为 UTF-8。'],
+  CELL_LENGTH:['A cell exceeds 32,767 UTF-16 code units.','有单元格超过 32,767 个 UTF-16 代码单元。'],
+  CELL_LINES:['More than 253 line feeds in a cell.','有单元格超过 253 个换行符。'],
+  CELL_CHARACTER:['A character cannot be written to XML.','存在无法写入 XML 的字符。'],
+  WORKBOOK_SIZE:['The workbook would exceed 64 MiB.','工作簿将超过 64 MiB。'],
+  WORKBOOK_MISMATCH:['Read-back verification failed. No file was saved.','回读核对失败，未保存文件。'],
+  WORKBOOK_INVALID:['The workbook is incomplete. No file was saved.','工作簿不完整，未保存文件。'],
+  coordinates:['Sheet {0}, row {1}, column {2}','工作表 {0}，第 {1} 行，第 {2} 列'],
+};
+
+const $ = id => document.getElementById(id);
+const param = new URLSearchParams(location.search);
+let zh = param.get('lang') === 'zh' || (param.get('lang') !== 'en' && navigator.language.toLowerCase().startsWith('zh'));
+const t = (key,...args) => (words[key] ?? words.failure)[+zh].replace(/\{(\d+)\}/g,(_,i)=>String(args[i]));
+const n = num => num.toLocaleString(zh?'zh-CN':'en-US');
+const el = (tag, cls='', text) => {
+  const x = document.createElement(tag);
+  if (cls) x.className = cls;
+  if (text !== undefined) x.textContent = text;
+  return x;
+};
+const safeView = s => s.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069\ufeff]/g, c =>
+  c==='\n'?'↵':c==='\t'?'⇥':c==='\r'?'␍':'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'));
+const clip = (s,limit=80) => s.length<=limit?s:s.slice(0,limit-1).replace(/[\uD800-\uDBFF]$/, '')+'…';
+const codeBox = s => el('code','',safeView(s));
+const press = (b,v) => b.setAttribute('aria-pressed',String(v));
+const label = (b,v) => { b.setAttribute('aria-label',v); b.title=v; };
+function icon(name) {
+  const x = document.createElementNS('http://www.w3.org/2000/svg','svg');
+  x.setAttribute('class','ic');
+  x.setAttribute('aria-hidden','true');
+  const use = document.createElementNS(x.namespaceURI,'use');
+  use.setAttribute('href','#i-'+name);
+  x.append(use);
+  return x;
+}
+function button(title, click, cls='') {
+  const b = el('button',cls,title);
+  b.type = 'button';
+  b.onclick = click;
+  return b;
+}
+function select(options,value) {
+  const s = el('select');
+  for (const [key,name] of options) s.add(new Option(name,key));
+  s.value = value;
+  return s;
+}
+function field(text,input,cls='') {
+  const f = el('label','field '+cls,text);
+  f.append(input);
+  return f;
+}
+function download(name, body, mime) {
+  const a = el('a');
+  const url = URL.createObjectURL(new Blob([body],{type:mime}));
+  a.href=url; a.download=name; a.rel='noopener';
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60_000);
+}
+let toastTimer;
+function notifyUser(text) {
+  $('toast').textContent=text; $('toast').hidden=false;
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>$('toast').hidden=true,5000);
+}
+function describeError(err) {
+  const detail = err.line ? ' · '+t('row',err.line) :
+    err.row ? ' · '+t('coordinates',err.sheet,err.row,err.column) : '';
+  return t(Object.hasOwn(words,err.code) ? err.code : 'failure')+detail;
+}
+function fail(err) {
+  if (err?.code==='cancelled') return;
+  $('status').hidden=false;
+  $('status').textContent=describeError(err);
+  $('loading').hidden=true;
+}
+let worker, serial=0;
+const pending = new Map();
+function startWorker() {
+  worker?.terminate();
+  for (const request of pending.values()) request.reject({code:'cancelled'});
+  pending.clear();
+  const url = URL.createObjectURL(new Blob([workerSource],{type:'text/javascript'}));
+  worker = new Worker(url);
+  URL.revokeObjectURL(url);
+  worker.onmessage=({data})=>{
+    const request=pending.get(data.id);
+    if (!request) return;
+    pending.delete(data.id);
+    if (data.error) request.reject(data.error);
+    else request.resolve(data.result);
+  };
+  worker.onerror=()=>{
+    for (const request of pending.values()) request.reject({code:'unavailable'});
+    pending.clear();
+    fail({code:'unavailable'});
+  };
+}
+function rpc(type,data={}) {
+  const id=++serial;
+  return new Promise((resolve,reject)=>{
+    pending.set(id,{resolve,reject});
+    try { worker.postMessage({id,type,data}); }
+    catch(err){pending.delete(id);reject(err);}
+  });
+}
+const state={report:null, inputs:[], demo:true, model:param.get('model')==='js'?'js':'excel',
+  filter:'collision', page:0, example:0, selected:null, busy:false, listVersion:0, proofVersion:0};
+const demoFiles = () => Object.entries(sampleData).map(([name,text])=>({
+  name:name+'.csv',text,key:0,header:true,delimiter:',',encoding:'auto'
+}));
+function renderLanguage() {
+  document.documentElement.lang=zh?'zh-CN':'en';
+  document.title='CSV KeyCheck · '+t('title');
+  for (const x of document.querySelectorAll('[data-i]')) x.textContent=t(x.dataset.i);
+  for (const x of document.querySelectorAll('[data-tip]')) label(x,t(x.dataset.tip));
+  $('search').placeholder=t('search');
+  label(document.querySelector('.privacy'),t('local'));
+  press($('en'),!zh);press($('zh'),zh);
+}
+function showModal(title,wide=false) {
+  const d=$('modal');
+  d.classList.toggle('wide',wide);
+  $('dialogTitle').textContent=title;
+  $('content').replaceChildren();
+  if (!d.open) d.showModal();
+  d.scrollTop=0;
+  return $('content');
+}
+function setBusy(busy) {
+  state.busy=busy;
+  for (const id of ['open','export','excel','js','clear','edit','share','exDetail','search']) $(id).disabled=busy;
+  for (const x of document.querySelectorAll('[data-help]')) x.disabled=busy;
+  $('dashboard').inert=busy;
+  $('dashboard').setAttribute('aria-busy',String(busy));
+}
+async function analyze(inputs, demo, model=state.model, changeOnly=false) {
+  if (state.busy) return;
+  setBusy(true);
+  $('status').hidden=true;
+  try {
+    const report = await rpc(changeOnly?'switch':'run',{model,files:changeOnly?undefined:inputs});
+    Object.assign(state,{inputs,demo,model,report,filter:report.active,page:0,example:0});
+    $('search').value='';
+    $('modal').close();
+    await render();
+    $('dashboard').hidden=false;
+    $('loading').hidden=true;
+    $('live').textContent=$('headline').textContent+' · '+$('totals').textContent;
+  } finally { setBusy(false); }
+}
+function newDemo(single=false) {
+  if (state.busy) return;
+  clearTimeout(searchTimer);
+  if (state.report) {
+    state.report=null; state.inputs=[]; state.selected=null;
+    $('dashboard').hidden=true;
+    $('loading').hidden=false;
+    for (const id of ['sources','diagram','list','content']) $(id).replaceChildren();
+    $('search').value='';
+    startWorker();
+  }
+  analyze(demoFiles().slice(0,single?1:2),true).catch(fail);
+}
+function renderInputs() {
+  $('origin').textContent=t(state.demo?'demo':'custom');
+  $('clear').hidden=state.demo;
+  const s=$('sources'); s.replaceChildren();
+  for (const [side,file] of state.report.files.entries()) {
+    if (side) s.append(el('span','plus','+'));
+    const name=state.demo?t(side?'shipments':'orders'):state.inputs[side].name || t('pasted',side?'B':'A');
+    const col=safeView(file.headers[file.key]);
+    const x=el('span','source');
+    x.append(el('b','',safeView(name)),el('small','',n(file.total)));
+    x.title=clip(safeView(name))+' · '+col+' · '+t('rows',n(file.total));
+    s.append(x);
+  }
+  if (!state.demo) {
+    const ids=state.report.files.map(f=>clip(safeView(f.headers[f.key]),35));
+    const desc=el('span','column-names',ids.join(' ⇄ '));
+    s.append(desc);
+  }
+  press($('excel'),state.model==='excel');press($('js'),state.model==='js');
+}
+function renderImpact() {
+  const s=state.report.summary;
+  const pair=s.files===2;
+  const from=pair?s.exactPairs:s.distinct, to=pair?s.projectedPairs:s.projectedDistinct;
+  const diff=Math.abs(from-to);
+  $('big').textContent=diff?(pair?'+':'−')+n(diff):'0';
+  $('big').classList.toggle('wide',diff>=1000);
+  $('big').classList.toggle('good',!diff);
+  $('headline').textContent=t(pair?(diff?'more':'noExtra'):(diff?'fewer':'noLost'));
+  $('totals').textContent=t(pair?'sPairs':'sIDs',n(from),n(to));
+  $('before').textContent=n(from); $('after').textContent=n(to);
+  $('afterLabel').textContent=t(state.model==='excel'?'afterExcel':'afterJS');
+  const pct=v=>(100*v/Math.max(1,from,to))+'%';
+  $('original').style.width=pct(from);
+  $('afterBase').style.width=pct(Math.min(from,to));
+  $('delta').style.width=pct(Math.max(0,to-from));
+  $('reduced').textContent=pair?t('reduced',n(s.distinct),n(s.projectedDistinct)):t('rows',n(s.rows));
+  const messages=[];
+  if (s.blankRows) messages.push(t('blankNote',n(s.blankRows)));
+  if (s.unsupportedRows) messages.push(t('manualNote',n(s.unsupportedRows)));
+  if (s.collisionGroups && pair && !s.extraPairs) messages.push(t('nocross'));
+  if (!s.collisionGroups && s.changedRows) messages.push(t('changedOnly',n(s.changedRows)));
+  $('notes').hidden=!messages.length;
+  $('notes').textContent=messages.join(' ');
+}
+function highlight(raw, value) {
+  if (raw===value || !/^[0-9]+$/.test(raw)) return codeBox(raw);
+  const x=el('code');
+  const zeros=/^0+(?=[0-9])/.exec(raw)?.[0] ?? '';
+  if (zeros.length) x.append(el('mark','',zeros));
+  const rest=raw.slice(zeros.length);
+  let offset=0;
+  while (offset<rest.length && rest[offset]===value[offset]) offset++;
+  x.append(rest.slice(0,offset));
+  if (offset<rest.length) x.append(el('mark','',rest.slice(offset)));
+  return x;
+}
+function reason(g) {
+  const reasons=g.members.concat(g.example).map(m=>m.reason);
+  if (reasons.includes('both') || (reasons.includes('zeros')&&reasons.some(r=>r==='precision'||r==='rounding'))) return 'both';
+  if (reasons.includes('unsupported')) return 'manual';
+  if (reasons.includes('precision')) return 'precision';
+  if (reasons.includes('rounding')) return g.collision?'rounding':'roundingOne';
+  if (reasons.includes('zeros')) return 'zeros';
+  return g.duplicates?'repeatWhy':'literal';
+}
+function connector(two) {
+  const ns='http://www.w3.org/2000/svg';
+  const svg=document.createElementNS(ns,'svg');
+  svg.setAttribute('viewBox','0 0 84 84');svg.setAttribute('preserveAspectRatio','none');svg.setAttribute('aria-hidden','true');
+  const path=document.createElementNS(ns,'path');
+  path.setAttribute('d',(two?'M1 18 C38 18 29 42 55 42 M1 66 C38 66 29 42 55 42 M55 42':'M1 42')+' H80 M74 36 L80 42 74 48');
+  path.setAttribute('stroke','#668b81');path.setAttribute('stroke-width','1.8');path.setAttribute('fill','none');
+  path.setAttribute('vector-effect','non-scaling-stroke');svg.append(path);
+  return svg;
+}
+async function renderProof() {
+  const version=++state.proofVersion;
+  $('exPrev').disabled=$('exNext').disabled=true;
+  const {group:g,count}=await rpc('example',{page:state.example});
+  if (version!==state.proofVersion) return;
+  state.selected=g;
+  const target=$('diagram');
+  target.replaceChildren();target.classList.toggle('empty',!g);
+  target.classList.toggle('long',!!g && (g.value.length>11 || g.example.some(m=>m.raw.length>11)));
+  $('exControls').hidden=count<2;$('exDetail').hidden=!g;
+  $('exPage').textContent=n(state.example+1)+' / '+n(count);
+  $('exPrev').disabled=state.example===0;$('exNext').disabled=state.example+1>=count;
+  $('exampleTitle').textContent=t(g?.extra?'cross':g?.collision?'merged':g?.changed?'changedOne':g?.duplicates?'duplicateOne':'literalOne');
+  if (!g) {
+    target.textContent=t('empty');$('exNote').textContent='';return;
+  }
+  const values=el('div','group-inputs');
+  for (const [i,m] of g.example.entries()) {
+    const left=g.extra?i===0:!!m.a;
+    const line=left?m.la:m.lb;
+    const input=el('div','input-box'+(m.raw.length>8?' tall':''));
+    input.append(el('span','line-no',(left?'A':'B')+' · '+t('row',n(line))),highlight(clip(m.raw,40),g.value));
+    values.append(input);
+  }
+  const output=el('div','output-box'+(g.collision?'':' plain'));
+  output.append(el('span','',t(g.collision?'same':'result')),codeBox(clip(g.value,40)));
+  target.append(values,connector(g.example.length>1),output);
+  $('exNote').textContent=g.example.some(m=>m.raw.length>40)||g.value.length>40?t('clipped'):t(reason(g));
+}
+function renderTabs() {
+  const tabs=$('tabs');tabs.replaceChildren();
+  const c=state.report.counts;
+  for (const key of ['collision','changed','duplicate','unsupported','all']) {
+    if (key==='unsupported'&&!c[key]) continue;
+    const b=button(t(key),()=>{
+      state.filter=key;state.page=0;
+      for (const x of tabs.children) press(x,x===b);
+      renderList().catch(fail);
+    });
+    b.dataset.filter=key;press(b,key===state.filter);b.append(el('span','',n(c[key])));tabs.append(b);
+  }
+}
+async function renderList() {
+  const version=++state.listVersion;
+  $('prev').disabled=$('next').disabled=true;
+  const {items,total}=await rpc('list',{filter:state.filter,query:$('search').value,page:state.page});
+  if (version!==state.listVersion) return;
+  const target=$('list');
+  const pair=state.report.summary.files===2;
+  const base='trow'+(pair?'':' one');
+  const header=el('div',base+' head');
+  for(const h of [t('output'),t('input'),t('file','A'),...(pair?[t('file','B')]:[]),t(pair?'addition':'loss')]) {
+    header.append(el('span','',h));
+  }
+  target.replaceChildren(header);
+  if (!total) target.append(el('p','empty',t('noResults')));
+  for (const g of items) {
+    const row=button('',()=>openDetail(g.index).catch(fail),base);
+    row.dataset.group=g.index;
+    const dest=codeBox(clip(g.value,60));dest.dataset.label=t('output');
+    const keys=el('span','stack');keys.dataset.label=t('input');
+    for (const m of g.members) keys.append(highlight(clip(m.raw,60),g.value));
+    if (g.total>g.members.length) keys.append(el('small','',t('added',n(g.total-g.members.length))));
+    const metric=(letter,num)=>el('span','metric',letter+' · '+t('rows',n(num)));
+    row.append(dest,keys,metric('A',g.a));
+    if (pair) row.append(metric('B',g.b));
+    const diff=pair?g.extra:g.total-1;
+    const badge=el('span','pill'+(diff?'':' neutral'),(diff?(pair?'+':'−'):'')+n(diff));
+    badge.title=t(pair?'addition':'loss');
+    row.append(badge,icon('next'));target.append(row);
+  }
+  $('range').textContent=total?t('showing',n(state.page*10+1),n(state.page*10+items.length),n(total)):t('lineCount');
+  $('listControls').hidden=total<=10;
+  $('prev').disabled=state.page===0;$('next').disabled=(state.page+1)*10>=total;
+}
+async function render() {
+  renderInputs();renderImpact();renderTabs();
+  await Promise.all([renderProof(),renderList()]);
+}
+
+function segments(options, current, change) {
+  const row=el('div','segment modes');
+  for (const [key,text] of options) {
+    const b=button(text,()=>{
+      for (const c of row.children) press(c,c===b);
+      if (key!==current) { current=key;change(key); }
+    });
+    press(b,current===key);b.dataset.mode=key;
+    row.append(b);
+  }
+  return row;
+}
+function openInput(edit=false) {
+  const target=showModal(t('importTitle'),edit && state.inputs.length===2);
+  const draftSpecs=edit?state.inputs.map(f=>({...f})):[];
+  const block=el('div','drafts');
+  const tips=el('p','muted',t('limits'));
+  const foot=el('div','dialog-foot');
+  const check=button(t('check'),apply,'primary');
+  check.id='apply';check.disabled=true;
+  const error=el('p','warning');error.hidden=true;error.setAttribute('role','alert');
+  const data=[];
+  let total=edit?state.inputs.length:1;
+  let applying=false;
+  function sync() {
+    check.disabled=applying||data.length<total||data.slice(0,total).some(d=>!d.ready);
+  }
+  function mode(next) {
+    total=next;
+    $('modal').classList.toggle('wide',total===2);
+    block.classList.toggle('single',total===1);
+    if (total===2 && !data[1]) createEditor(1);
+    if (data[1]) data[1].box.hidden=total===1;
+    sync();
+  }
+  const controls=segments([[1,t('single')],[2,t('join')]],total,mode);
+  async function apply() {
+    if (check.disabled || applying) return;
+    applying=true;check.textContent=t('busy');error.hidden=true;sync();
+    const inputs=data.slice(0,total).map(x=>({...x.spec}));
+    const uneditedSample=state.demo&&edit&&inputs.every((f,i)=>f.text===Object.values(sampleData)[i]&&!f.bytes&&f.key===0&&f.header&&f.delimiter===',');
+    try { await analyze(inputs,uneditedSample); }
+    catch(err){ error.textContent=describeError(err); error.hidden=false; }
+    finally { applying=false;check.textContent=t('check');sync(); }
+  }
+  function createEditor(i) {
+    const letter=i?'B':'A';
+    const spec=draftSpecs[i]??{key:0,text:'',header:true,delimiter:'auto',encoding:'auto'};
+    const previous=draftSpecs[i]?state.report.files[i]:null;
+    let anchor=previous?{key:spec.key,header:spec.header,name:previous.headers[spec.key]}:null;
+    const box=el('section','draft');
+    const editor={spec,box,ready:false};
+    data.push(editor);box.dataset.side=letter;
+    const labelText=t('file',letter);
+    const head=el('div','line spread');
+    const filePicker=el('input');
+    filePicker.type='file';filePicker.accept='.csv,.tsv,.txt,.psv,.tab';filePicker.hidden=true;
+    label(filePicker,labelText);
+    const browse=button(t('browse'),()=>filePicker.click(),'browse');
+    browse.prepend(icon('upload'));head.append(el('span','name',labelText),browse,filePicker);
+    const area=el('textarea');area.placeholder=t('drop');area.value=spec.text??'';
+    area.setAttribute('autocomplete','off');area.setAttribute('autocapitalize','off');
+    area.setAttribute('autocorrect','off');area.setAttribute('translate','no');
+    area.spellcheck=false;label(area,labelText+' · '+t('drop'));
+    const fileRow=el('div','selectedfile');
+    const del=select([['auto',t('auto')],[',',t('comma')],['\t',t('tab')],[';',t('semi')],['|',t('pipe')]],spec.delimiter);
+    del.className='delimiter';
+    const enc=select([['auto',t('auto')],...['utf-8','gb18030','utf-16le','utf-16be','windows-1252'].map(e=>[e,e.toUpperCase()])],spec.encoding);
+    enc.className='encoding';
+    const conf=el('div','settings'); conf.append(field(t('delimiter'),del),field(t('encoding'),enc));
+    const header=el('input');header.type='checkbox';header.checked=spec.header;
+    const hbox=el('label','line check');hbox.append(header,t('header'));
+    const dropdown=el('select');dropdown.disabled=true;
+    const keyField=field(t('key'),dropdown,'key');
+    const peek=el('div','preview');peek.setAttribute('role','status');
+    box.append(head,area,fileRow,conf,hbox,keyField,peek);
+    block.append(box);
+    let timer, meta, revision=0, readRevision=0;
+    function paintMode() {
+      area.hidden=!!spec.bytes; enc.disabled=!spec.bytes; fileRow.hidden=!spec.bytes;
+      if (spec.bytes) {
+        const replace=button(t('replace'),()=>{
+          ++readRevision;
+          delete spec.bytes;delete spec.name;
+          anchor=null;spec.text='';area.value='';spec.key=0;paintMode();area.focus();schedule();
+        },'bare');
+        fileRow.replaceChildren(el('span','file-note',safeView(clip(spec.name))),replace);
+      }
+    }
+    function invalidate() {
+      ++revision;clearTimeout(timer);
+      editor.ready=false;error.hidden=true;
+      dropdown.replaceChildren();dropdown.disabled=true;
+      peek.className='preview';peek.textContent=t('refresh');sync();
+    }
+    function problem(text) {
+      invalidate();peek.textContent=text;peek.classList.add('warning');
+    }
+    function display() {
+      const d={',':'comma','\t':'tab',';':'semi','|':'pipe'};
+      peek.replaceChildren(el('div','',t('rows',n(meta.total))+' · '+t(d[meta.delimiter])+' · '+meta.encoding.toUpperCase()));
+      peek.append(t('peek')+' · ');
+      for (const [k,row] of meta.preview.entries()) {
+        const value=row[spec.key];
+        if (k) peek.append(' / ');
+        peek.append(codeBox(value===''?'""':value));
+      }
+    }
+    function schedule(ms=0) {
+      invalidate();
+      if (!spec.bytes && !spec.text) { peek.textContent=t('choose');return; }
+      const token=revision;
+      timer=setTimeout(async()=>{
+        try {
+          const preview=await rpc('preview',spec);
+          if (revision!==token || !box.isConnected) return;
+          meta=preview;
+          let chosen=anchor?.key ?? spec.key;
+          if (anchor?.header && spec.header) {
+            chosen=meta.headers.indexOf(anchor.name);
+            if (chosen!==meta.headers.lastIndexOf(anchor.name)) chosen=-1;
+          }
+          const reset=chosen<0 || chosen>=meta.headers.length;
+          if (reset) {
+            const placeholder=new Option(t('key')+'…','');placeholder.disabled=true;
+            dropdown.add(placeholder);
+          }
+          for (const [index,name] of meta.headers.entries()) {
+            dropdown.add(new Option((index+1)+' · '+safeView(name),index));
+          }
+          dropdown.disabled=false;
+          if (reset) {
+            dropdown.value='';peek.textContent=t('chooseColumn');peek.classList.add('warning');sync();return;
+          }
+          spec.key=chosen;
+          dropdown.value=String(spec.key);
+          editor.ready=true;display();sync();
+        } catch(err) { if (revision===token) problem(describeError(err)); }
+      },ms);
+    }
+    async function upload(files) {
+      if (!files?.length) return;
+      const file=files[0];
+      const token=++readRevision;
+      invalidate();
+      // Do not reuse a previous file after a rejected import.
+      anchor=null;delete spec.bytes;delete spec.name;spec.text='';area.value='';spec.key=0;
+      paintMode();
+      if (files.length!==1) { problem(t('onlyOne'));return; }
+      if (file.size>8*1024*1024) { problem(t('TOO_LARGE'));return; }
+      try {
+        const bytes=new Uint8Array(await file.arrayBuffer());
+        if (token!==readRevision || !box.isConnected) return;
+        spec.bytes=bytes; spec.name=file.name;
+        paintMode();schedule();
+      } catch { if (token===readRevision) problem(t('failure')); }
+    }
+    filePicker.onchange=()=>{upload(filePicker.files);filePicker.value='';};
+    box.ondragover=e=>{e.preventDefault();box.classList.add('over');};
+    box.ondragleave=()=>box.classList.remove('over');
+    box.ondrop=e=>{e.preventDefault();box.classList.remove('over');upload(e.dataTransfer.files);};
+    area.oninput=()=>{
+      ++readRevision; spec.text=area.value;delete spec.name;schedule(160);
+    };
+    del.onchange=()=>{spec.delimiter=del.value;schedule();};
+    enc.onchange=()=>{spec.encoding=enc.value;schedule();};
+    header.onchange=()=>{spec.header=header.checked;schedule();};
+    dropdown.onchange=()=>{
+      spec.key=Number(dropdown.value);
+      anchor={key:spec.key,header:spec.header,name:meta.headers[spec.key]};
+      peek.classList.remove('warning');editor.ready=true;display();sync();
+    };
+    paintMode(); schedule();
+  }
+  createEditor(0);mode(total);
+  foot.append(tips,check);
+  target.append(controls,block,error,foot);
+  if (!edit) block.querySelector('textarea')?.focus();
+}
+async function openDetail(index) {
+  const target=showModal(t('detail'));
+  const lead=el('div','detail-lead');
+  const info=el('p','notice');
+  const details=el('div');
+  let current='detail',page=0,requestNumber=0;
+  const control=segments([['detail',t('keyGroup')],['sources',t('rowGroup')]],current,mode=>{
+    current=mode;page=0;loadRows().catch(fail);
+  });
+  target.append(lead,control,details,info);
+  async function loadRows() {
+    const seq=++requestNumber;
+    const lines=current==='sources';
+    const g=await rpc(current,{index,page});
+    if (seq!==requestNumber || !control.isConnected) return;
+    const pair=state.report.summary.files===2;
+    const physical=el('table','detail-table');
+    const th=physical.createTHead().insertRow();
+    for(const text of [t('input'),...(lines?[t('sourceCol'),t('number')]:[t('file','A'),...(pair?[t('file','B')]:[])])]) {
+      th.append(el('th','',text));
+    }
+    if (!lines) {
+      lead.replaceChildren(t('output')+' · ',codeBox(g.value));
+      info.textContent=pair?t('pairHelp',n(g.a),n(g.b),n(g.exact),n(g.extra)):t('singleHelp',n(g.total));
+    }
+    const entries=lines?g.items:g.members;
+    const b=physical.createTBody();
+    function fmt(count,line) {return count?t('counts',n(count),n(line)):'—';}
+    for (const entry of entries) {
+      const row=b.insertRow();
+      row.insertCell().append(lines?codeBox(entry.raw):highlight(entry.raw,g.value));
+      if (lines) {
+        row.insertCell().textContent=entry.side?'B':'A';
+        row.insertCell().textContent=n(entry.line);
+      } else {
+        row.insertCell().textContent=fmt(entry.a,entry.la);
+        if(pair) row.insertCell().textContent=fmt(entry.b,entry.lb);
+      }
+    }
+    details.replaceChildren(physical);
+    if (!lines) details.append(el('p','muted',t('countHelp')));
+    if (g.clipped||entries.some(e=>e.clipped)) details.append(el('p','muted',t('clipped')));
+    const pages=Math.ceil(g.total/(lines?30:20));
+    if (pages>1) {
+      const bar=el('div','pager');
+      bar.append(el('span','',t('pages',n(page+1),n(pages))));
+      for(const dir of [-1,1]) {
+        const btn=button('',()=>{
+          for(const b of bar.querySelectorAll('button')) b.disabled=true;
+          page+=dir;loadRows().catch(fail);
+        },'icon');
+        btn.disabled=page+dir<0 || page+dir>=pages;
+        const name=dir<0?'prev':'next';
+        label(btn,t(name));btn.append(icon(name));bar.append(btn);
+      }
+      details.append(bar);
+    }
+    $('modal').scrollTop=0;
+  }
+  await loadRows();
+}
+function openHelp() {
+  const target=showModal(t('about'));
+  target.append(el('p','',t('whatNext')));
+  for(const [a,b] of [['whyTitle','whyText'],['mathTitle','mathText'],['privacyTitle','privacyText']]) {
+    target.append(el('h3','',t(a)),el('p','muted',t(b)));
+  }
+  target.append(el('h3','',t('reviewFile')),el('p','muted',t('reviewNote')));
+  const buttons=el('div','actions');
+  for(const [name,raw] of Object.entries(sampleData)) {
+    buttons.append(button(name+'.csv',()=>download(name+'.csv',raw,'text/csv;charset=utf-8')));
+  }
+  target.append(el('h3','',t('sampleFiles')),buttons);
+}
+function openReport() {
+  const content=showModal(t('report'));
+  const s=state.report.summary;
+  // Keep an explicit allowlist. Never serialize the inputs, headers, groups, or examples.
+  const keys=['files','rows','blankRows','distinct','projectedDistinct','changedRows','unsupportedRows',
+    'duplicateRows','collisionGroups','lostKeys','affectedRows','exactPairs','projectedPairs','extraPairs'];
+  const lines=['# CSV KeyCheck 0.1.0','', '- '+t('model')+' · '+(s.model==='js'?'JS Number':'Excel 15')];
+  for (const k of keys) {
+    if (s[k]!==null) lines.push('- '+t(k==='rows'?'totalRows':k)+' · '+s[k]);
+  }
+  lines.push('',t('disclaimer'),'');
+  const body=lines.join('\n');
+  const pre=el('pre','',body);pre.id='counts';
+  const feedback=document.querySelector('.feedback').cloneNode(false);
+  feedback.textContent=t('askFeedback');feedback.append(icon('external'));
+  const buttons=el('div','actions');
+  const copy=button(t('copy'),async()=>{
+    try {
+      await navigator.clipboard.writeText(body);
+      copy.textContent=t('copied');
+    } catch {
+      const range=document.createRange();range.selectNodeContents(pre);
+      const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);
+      copy.textContent=t('manualCopy');
+    }
+  });
+  const save=button(t('saveReport'),()=>download('keycheck-counts.md',body,'text/markdown;charset=utf-8'),'primary');
+  save.id='saveReport';buttons.append(save,copy,feedback);
+  content.append(el('p','',t('reportInfo')),pre,buttons,el('p','notice',t('publicNote')));
+}
+async function exportWorkbook(review=false) {
+  if (state.busy) return;
+  setBusy(true);
+  $('status').hidden=true;
+  const key=review?'reviewFile':'export';
+  const text=$(key).querySelector('span');
+  text.textContent=t('saving');
+  try {
+    const {bytes,stats}=await rpc('export',{review,lang:zh?'zh':'en'});
+    download(review?'keycheck-review.xlsx':'keycheck-originals.xlsx',bytes,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    notifyUser(t('saved',n(stats.cells),n(stats.sheets)));
+  } catch(err) {fail(review&&err.code==='TOO_MANY_CELLS'?{code:'reviewLimit'}:err);}
+  finally {text.textContent=t(key);setBusy(false);}
+}
+
+$('open').onclick=()=>openInput(false);
+$('edit').onclick=()=>openInput(true);
+$('clear').onclick=()=>newDemo();
+$('export').onclick=()=>exportWorkbook();
+$('reviewFile').onclick=()=>exportWorkbook(true);
+$('close').onclick=()=>$('modal').close();
+$('modal').onclose=()=>{if (!$('modal').open) $('content').replaceChildren();};
+$('share').onclick=openReport;
+for (const x of document.querySelectorAll('[data-help]')) x.onclick=openHelp;
+for (const id of ['en','zh']) $(id).onclick=()=>{
+  zh=id==='zh';renderLanguage();
+  if (state.report) render().catch(fail);
+};
+for (const id of ['excel','js']) $(id).onclick=()=>{
+  if (id!==state.model) analyze(state.inputs,state.demo,id,true).catch(fail);
+};
+for (const [direction,amount] of [['prev',-1],['next',1]]) {
+  $('ex'+direction[0].toUpperCase()+direction.slice(1)).onclick=()=>{
+    state.example+=amount;renderProof().catch(fail);
+  };
+  $(direction).onclick=()=>{
+    state.page+=amount;renderList().then(()=>$('tabs').scrollIntoView({block:'nearest'})).catch(fail);
+  };
+}
+$('exDetail').onclick=()=>{if(state.selected)openDetail(state.selected.index).catch(fail);};
+let searchTimer;
+$('search').oninput=()=>{
+  state.page=0;++state.listVersion;
+  $('prev').disabled=$('next').disabled=true;
+  clearTimeout(searchTimer);
+  searchTimer=setTimeout(()=>renderList().catch(fail),100);
+};
+for (const event of ['dragover','drop']) window.addEventListener(event,e=>{
+  if (e.dataTransfer?.types.includes('Files')) e.preventDefault();
+});
+renderLanguage();
+try {startWorker();newDemo(param.get('demo')==='single');}
+catch {fail({code:'unavailable'});}
+
+})();
+</script>
+</body>
+</html>

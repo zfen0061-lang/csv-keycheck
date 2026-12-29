@@ -1,0 +1,17 @@
+{
+  "name": "csv-keycheck",
+  "version": "0.1.0",
+  "description": "Find identifiers that collide after numeric conversion and count extra join pairs, offline.",
+  "type": "module",
+  "license": "MIT",
+  "private": true,
+  "repository": "github:zfen0061-lang/csv-keycheck",
+  "homepage": "https://zfen0061-lang.github.io/csv-keycheck/",
+  "engines": { "node": ">=20" },
+  "bin": { "csv-keycheck": "./bin/keycheck.mjs" },
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "node --test",
+    "benchmark": "node tools/benchmark.mjs"
+  }
+}

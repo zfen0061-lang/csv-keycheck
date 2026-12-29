@@ -1,0 +1,209 @@
+"""Exercise the downloaded page in an offline Chromium browser, including real downloads.
+
+Optional developer dependencies: playwright and openpyxl. This does not install a browser.
+"""
+from __future__ import annotations
+
+import argparse
+import io
+import re
+from pathlib import Path
+
+from openpyxl import load_workbook
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def download(page, selector):
+    with page.expect_download() as received:
+        page.locator(selector).click()
+    return received.value.path().read_bytes()
+
+
+def inspect_page(browser, path, shots):
+    errors, requests = [], []
+    context = browser.new_context(
+        offline=True, accept_downloads=True, locale="en-US", viewport={"width": 1320, "height": 885}
+    )
+    page = context.new_page()
+    page.set_default_timeout(5000)
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    page.on(
+        "request",
+        lambda req: requests.append(req.url) if req.url.startswith(("http:", "https:")) else None,
+    )
+    get = page.locator
+
+    def width_ok():
+        assert page.evaluate("document.documentElement.scrollWidth<=window.innerWidth")
+        assert page.evaluate(
+            "Array.from(document.querySelectorAll('dialog[open]')).every(d=>d.scrollWidth<=d.clientWidth+1)"
+        )
+
+    def settle():
+        expect(get("#dashboard")).to_have_attribute("aria-busy", "false")
+        expect(get("#status")).to_be_hidden()
+
+    def opened():
+        expect(get("#apply")).to_be_enabled()
+
+    page.goto(path.as_uri() + "?lang=en&demo=join")
+    expect(get("#big")).to_have_text("+6")
+    settle()
+    assert get("#before").inner_text() == "8"
+    assert get("#after").inner_text() == "14"
+    expect(get("#diagram")).to_contain_text("00123")
+    expect(get("#list button")).to_have_count(4)
+    if shots:
+        shots.mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=shots / "demo-en.png")
+    get("#zh").click()
+    expect(get("#exNote")).to_contain_text("零")
+    if shots:
+        page.screenshot(path=shots / "demo-zh.png")
+    get("#exDetail").click()
+    expect(get("#modal tbody tr")).to_have_count(2)
+    get('#modal [data-mode="sources"]').click()
+    expect(get("#modal tbody tr")).to_have_count(4)
+    expect(get("#modal tbody tr").first).to_contain_text("00123")
+    page.keyboard.press("Escape")
+    expect(get("#modal")).to_be_hidden()
+    get("#js").click()
+    expect(get("#big")).to_have_text("+5")
+    settle()
+    get(".tabs [data-filter=duplicate]").click()
+    expect(get("#list button")).to_have_count(1)
+    expect(get("#list button")).to_contain_text("X-07")
+    get("#search").fill("99")
+    expect(get("#list button")).to_have_count(0)
+    get("#search").fill("")
+    get("#excel").click()
+    expect(get("#big")).to_have_text("+6")
+    settle()
+    review = load_workbook(io.BytesIO(download(page, "#reviewFile")))
+    assert review.sheetnames == ["Review"]
+    assert review.active["C2"].value == "00123"
+    assert review.active["F1"].value == "额外匹配行数"
+    assert review.active.max_row == 17
+    assert sum(int(r[5]) for r in review.active.values if r[0] == "A") == 6
+    review.close()
+    for width in (320, 375, 390, 620, 680, 820, 910, 1100, 1440):
+        page.set_viewport_size({"width": width, "height": 900})
+        for language in ["en", "zh"]:
+            get("#" + language).click()
+            expect(get("#exNote")).to_have_text(
+                "开头的零被去掉了。" if language == "zh" else "Leading zeros disappear."
+            )
+            width_ok()
+            get("#exNext").click()
+            expect(get("#exPage")).to_have_text("2 / 4")
+            width_ok()
+            get("#exPrev").click()
+            expect(get("#exPage")).to_have_text("1 / 4")
+            get("#edit").click()
+            opened()
+            width_ok()
+            get("#close").click()
+            expect(get("#modal")).to_be_hidden()
+    get("#en").click()
+    get("#open").click()
+    a = get('.draft[data-side="A"]')
+    a.locator("textarea").fill("note;city,province\n001;A,B\n1;C,D")
+    expect(a.locator(".preview")).to_contain_text("Several separators")
+    expect(get("#apply")).to_be_disabled()
+    a.locator(".delimiter").select_option(";")
+    opened()
+    a.locator(".delimiter").select_option("auto")
+    a.locator("textarea").fill("note,id\na,001\nb,1")
+    opened()
+    a.locator(".key select").select_option("1")
+    get("#apply").click()
+    expect(get("#big")).to_have_text("−1")
+    settle()
+    get("#edit").click()
+    opened()
+    a.locator("textarea").fill("note,id\na,001\nb,1\nc,2")
+    opened()
+    expect(a.locator(".key select")).to_have_value("1")
+    a.locator("textarea").fill("id,note\n001,a\n1,b\n2,c")
+    opened()
+    expect(a.locator(".key select")).to_have_value("0")
+    a.locator("textarea").fill("different,note\n001,a\n1,b")
+    expect(a.locator(".preview")).to_contain_text("previous column changed")
+    expect(get("#apply")).to_be_disabled()
+    get("#close").click()
+
+    get("#open").click()
+    get('#content [data-mode="2"]').click()
+    a.locator("input[type=file]").set_input_files(
+        {
+            "name": "private-list.csv",
+            "mimeType": "text/csv",
+            "buffer": "私有编号,private_column\n000725001,=1+1\n725001,上海\n".encode("gb18030"),
+        }
+    )
+    expect(a.locator(".preview")).to_contain_text("GB18030")
+    a.locator(".encoding").select_option("gb18030")
+    b = get('.draft[data-side="B"]')
+    b.locator("textarea").fill("note\tref\nprivate-person\t725001\n<img src=x>\t000725001")
+    opened()
+    b.locator(".key select").select_option("1")
+    get("#apply").click()
+    expect(get("#big")).to_have_text("+2")
+    settle()
+    get("#share").click()
+    report = download(page, "#saveReport").decode()
+    assert all(s not in report for s in ("private", "私有编号", "725001", "上海", "<img"))
+    assert "Extra pairs · 2" in report
+    get("#close").click()
+    source = load_workbook(io.BytesIO(download(page, "#export")))
+    assert source.sheetnames == ["File A", "File B"]
+    assert source["File A"]["A2"].value == "000725001"
+    assert source["File A"]["B2"].value == "=1+1"
+    assert source["File A"]["B2"].data_type == "s"
+    assert source["File A"]["B3"].value == "上海"
+    assert source["File B"]["A3"].value == "<img src=x>"
+    source.close()
+    get("#clear").click()
+    expect(get("#big")).to_have_text("+6")
+    assert "725001" not in get("body").inner_text()
+    get("#open").click()
+    a.locator("textarea").fill('id\n"quoted')
+    expect(a.locator(".preview")).to_contain_text("Unclosed")
+    a.locator("textarea").fill('0001\n1\n=""')
+    a.locator("input[type=checkbox]").uncheck()
+    expect(a.locator(".preview")).to_contain_text("Unexpected")
+    a.locator("textarea").fill("0001\n1\n=1+1\n<script>42</script>")
+    opened()
+    get("#apply").click()
+    expect(get("#big")).to_have_text("−1")
+    get(".tabs [data-filter=all]").click()
+    expect(get("#list")).to_contain_text("<script>42</script>")
+    assert get("script").count() == 1
+    page.goto(path.as_uri() + "?lang=zh&demo=single&model=js")
+    expect(get("#js")).to_have_attribute("aria-pressed", "true")
+    expect(get("#headline")).to_have_text("不同编号减少")
+    get("#share").click()
+    assert not re.search(r"多配|匹配的行对", get("#counts").inner_text())
+    get("#close").click()
+    context.close()
+    assert not requests, requests
+    assert not errors, errors
+    print(
+        "PASS offline browser · 9 widths · EN/中文 · both models · import, review, reset, XLSX, private reports · zero HTTP requests"
+    )
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--chrome", help="Path to a Chromium browser. Defaults to Playwright Chromium.")
+    parser.add_argument("--shots", type=Path)
+    parser.add_argument("--html", type=Path, default=ROOT / "docs/index.html")
+    args = parser.parse_args()
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=args.chrome)
+        print("Chromium", browser.version)
+        inspect_page(browser, args.html.resolve(), args.shots)
+        browser.close()

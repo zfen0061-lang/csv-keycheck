@@ -1,0 +1,72 @@
+# CSV KeyCheck
+
+**Why did 8 matching rows turn into 14?** Find the IDs that collapse into the same number before you join two CSVs.
+
+[**Try the example**](https://zfen0061-lang.github.io/csv-keycheck/?lang=en&demo=join) · [Download the offline HTML](https://github.com/zfen0061-lang/csv-keycheck/releases/latest/download/csv-keycheck.html) · [中文](README.zh-CN.md) · [CLI](docs/cli.md) · [How it works](docs/verification.md)
+
+[![CSV KeyCheck showing six additional matches, including 00123 and 123, and the original source lines](docs/demo-en.png)](https://zfen0061-lang.github.io/csv-keycheck/?lang=en&demo=join)
+
+## Follow one order
+
+[Orders, line 2](samples/orders.csv#L2) has ID `00123`. [Shipments, line 2](samples/shipments.csv#L2) references `123`. The order actually belongs with shipment S2 on line 3. Drop the leading zeros and both shipments now match both orders.
+
+In the [live example](https://zfen0061-lang.github.io/csv-keycheck/?lang=en&demo=join), select **View lines** to inspect the originals. Switch from Excel to **JS Number**. Some long identifiers collide under only one model.
+
+| Join the same 11 orders and 8 shipments by | Matching row pairs | Extra pairs |
+| --- | ---: | ---: |
+| Exact original text | 8 | 0 |
+| [Excel-style 15 significant digits](https://support.microsoft.com/en-us/excel/data-import-and-analysis-options-in-excel) | 14 | 6 |
+| [JavaScript Number](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number/MAX_SAFE_INTEGER) | 13 | 5 |
+
+The two rows with ID `X-07` were already present in the orders. Their matches count toward the original eight. KeyCheck separates these repeats from **different** IDs merged by conversion.
+
+In a [desktop Excel check](docs/verification.md#optional-compatibility-checks), opening these CSVs on Excel 16.0 build 20625 produced 14 pairs. All 13 values in a separate exported workbook stayed text, including `00123` and `=1+1`. Your import settings may differ.
+
+## Check your files
+
+1. Choose **Import or paste**. Start with one table or select **Compare two**. You can also double-click the [downloaded HTML](https://github.com/zfen0061-lang/csv-keycheck/releases/latest/download/csv-keycheck.html) with the network off.
+2. Pick the ID column in each file. Confirm the preview, headers, delimiter and encoding. CSV, TSV, semicolon and pipe are supported. Choose a legacy encoding such as GB18030 explicitly.
+3. Inspect the collision groups and their original physical line numbers. Search uses the full text. Click a group to see the counts, arithmetic and source lines.
+4. Decide which IDs should stay distinct in your own system. Import identifiers as text, or save one of these outputs.
+
+| Output | What it includes |
+| --- | --- |
+| **Export XLSX** | Every original cell in one sheet per input. All values are written as text, including formula-like strings. |
+| **Review XLSX** | Only flagged rows. Includes original IDs, lines, projected values, reasons and extra matches. Sum **A** alone to avoid counting a pair twice. |
+| **Counts report** | Model and totals only. No file names, headers, raw IDs or row locations. Preview the Markdown before sharing. |
+
+Workbooks contain private data. Both exports are read back and checked against the intended text before download. A review of a clean file has a header only.
+
+## In a terminal
+
+Use Node.js 20+ from a checkout. There are no runtime dependencies, build tools to install, or accounts to create.
+
+~~~sh
+node bin/keycheck.mjs samples/orders.csv --key order_id --against samples/shipments.csv --right-key reference --model excel --json
+~~~
+
+Add `--fail-on-collision` to exit with code **2** on collisions. Errors exit with **1**. Use `--xlsx original.xlsx` or `--review review.xlsx` to write a new workbook. [Full options and examples](docs/cli.md)
+
+## What the numbers mean
+
+The tool compares nonempty keys by exact text. It models unsigned ASCII integers with up to 308 significant digits. The Excel model drops leading zeros and zeroes digits after the first 15. The JS model shows the exact integer stored in binary64. Whitespace, signs, decimals, scientific notation and longer integers stay as written for manual review. Dates, formulas, locale rules and specific spreadsheet settings are outside this simulation.
+
+**Use the original CSV.** If another tool has already discarded digits, KeyCheck cannot reconstruct them. Extra pairs are measured relative to text equality. In a system that deliberately treats `00123` and `123` as equivalent, those pairs may be intended.
+
+The browser processes inputs in a local worker. No uploads, external runtime assets, telemetry or saved history. GitHub serves the page and the links you choose to open. Use the standalone file for a fully offline run.
+
+**Limits** · 8 MiB per file and its decoded UTF-8 text, 100,001 records including a header, 256 columns and 400,000 cells per input. A workbook can contain 400,000 cells across its sheets and be up to 64 MiB. A six-column review fits 66,665 flagged rows.
+
+## Reproduce the checks
+
+~~~sh
+node --test
+node tools/build.mjs --check
+node tools/benchmark.mjs
+~~~
+
+The tests include 500 pairs of generated tables checked under both models against a separate, exhaustive join. A stress case counts ten billion extra pairs without building that join. [Algorithm, workbook checks, Excel and browser tests](docs/verification.md)
+
+**Found an unexpected result?** [Send a small invented example](https://github.com/zfen0061-lang/csv-keycheck/issues/new?template=feedback.md). The most useful detail is the pair you expected to match and what happened instead. Please keep your real files and identifiers private.
+
+[Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
