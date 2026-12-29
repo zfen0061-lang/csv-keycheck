@@ -6,6 +6,8 @@
 
 [![CSV KeyCheck showing six additional matches, including 00123 and 123, and the original source lines](docs/demo-en.png)](https://zfen0061-lang.github.io/csv-keycheck/?lang=en&demo=join)
 
+**Try it without your own data.** [Match a club sign-up sheet to a check-in list](https://zfen0061-lang.github.io/csv-keycheck/try/?lang=en). Both CSVs are fictional. Reveal the answer when you have found the extra pairs and the duplicate that was already there.
+
 ## Follow one order
 
 [Orders, line 2](samples/orders.csv#L2) has ID `00123`. [Shipments, line 2](samples/shipments.csv#L2) references `123`. The order actually belongs with shipment S2 on line 3. Drop the leading zeros and both shipments now match both orders.
@@ -21,6 +23,8 @@ In the [live example](https://zfen0061-lang.github.io/csv-keycheck/?lang=en&demo
 The two rows with ID `X-07` were already present in the orders. Their matches count toward the original eight. KeyCheck separates these repeats from **different** IDs merged by conversion.
 
 In a [desktop Excel check](docs/verification.md#optional-compatibility-checks), opening these CSVs on Excel 16.0 build 20625 produced 14 pairs. All 13 values in a separate exported workbook stayed text, including `00123` and `=1+1`. Your import settings may differ.
+
+**Can extra pairs be correct?** In a [reproducible check of 57 public geographic codes](docs/public-codes.md), seven state codes lost a leading zero. No two distinct codes merged. When we joined the original to a copy with those zeros removed, the seven extra pairs recovered the correct matches.
 
 ## Check your files
 
