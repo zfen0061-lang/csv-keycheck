@@ -186,6 +186,19 @@ select{background:white;border:1px solid #ccd9d1;padding:6px 8px;border-radius:8
 input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px;margin:0}
 .check{gap:7px;font-size:13px}
 .draft .key{margin-top:12px;font-size:14px;font-weight:600;color:var(--accent)}
+.group-tools{flex-wrap:wrap;gap:9px 18px;justify-content:space-between}
+.group-tools .scope-check{font-weight:600;color:#31574d;cursor:pointer;min-height:34px}
+.scope-guide{display:flex;align-items:baseline;gap:6px 14px;flex-wrap:wrap;margin-top:12px;padding:10px 13px;background:#ecf5f0;border-radius:9px;font-size:13px;color:#31584d;line-height:1.55}
+.scope-guide span{flex:1 1 300px}
+.scope-guide a{font-weight:600;color:#086854;text-decoration:underline;text-underline-offset:2px}
+.scope-field{margin-top:9px;font-weight:600;color:#31574d}
+.scope-field select{font-weight:500}
+.scope-label{display:inline-block;max-width:100%;min-width:0;overflow-wrap:anywhere;font-size:12px;line-height:1.45;font-weight:600;color:#175d4b;padding:3px 8px;border-radius:6px;background:#ebf4ef;text-align:left;unicode-bidi:isolate}
+#exampleScope{align-self:flex-start}
+.scope-label code,.trow .scope-key code{color:inherit;font:inherit}
+.scope-key{overflow-wrap:anywhere}
+.trow .grouped-output>code{font-weight:650}
+.trow .grouped-output{padding-right:12px}
 .key select{font-weight:500}
 .preview{margin-top:8px;font-size:13px;line-height:1.6;color:var(--muted);overflow-wrap:anywhere}
 .preview code{color:var(--ink)}

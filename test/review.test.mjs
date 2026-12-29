@@ -75,6 +75,71 @@ test('clean inputs produce exactly one header row, including identical IDs in di
   }
 });
 
+test('scoped review keeps every reason and match count within its exact source group', () => {
+  const a = { ...source('id,team\n001,G\n1,G\n001,G\n1,H\n001,J\n1,Q\n001,\n,\n,G\nX,K\nX,K\nX,L'), scope: 1 };
+  const b = { ...source('team,id\nG,1\nH,001\nH,001\nJ,001\nQ,1\n,1\n,\nK,X\nL,X', 1), scope: 0 };
+  const report = audit(a, b);
+  const sheets = reviewSheets([a, b], report);
+  const { rows } = sheets[0];
+  assert.deepEqual(rows, [
+    ['File', 'Source line', 'Original ID', 'Projected ID (Excel)', 'Reason', 'Extra matches', 'Group'],
+    ['A', '2', '001', '1', 'Collision + Changed + Duplicate in file', '1', 'G'],
+    ['A', '3', '1', '1', 'Collision', '0', 'G'],
+    ['A', '4', '001', '1', 'Collision + Changed + Duplicate in file', '1', 'G'],
+    ['A', '5', '1', '1', 'Collision', '2', 'H'],
+    ['A', '6', '001', '1', 'Changed', '0', 'J'],
+    ['A', '8', '001', '', 'Blank group', '0', ''],
+    ['A', '9', '', '', 'Blank ID', '0', ''],
+    ['A', '10', '', '', 'Blank ID', '0', 'G'],
+    ['A', '11', 'X', 'X', 'Duplicate in file', '0', 'K'],
+    ['A', '12', 'X', 'X', 'Duplicate in file', '0', 'K'],
+    ['B', '2', '1', '1', 'Collision', '2', 'G'],
+    ['B', '3', '001', '1', 'Collision + Changed + Duplicate in file', '1', 'H'],
+    ['B', '4', '001', '1', 'Collision + Changed + Duplicate in file', '1', 'H'],
+    ['B', '5', '001', '1', 'Changed', '0', 'J'],
+    ['B', '7', '1', '', 'Blank group', '0', ''],
+    ['B', '8', '', '', 'Blank ID', '0', ''],
+  ]);
+  assert.equal(extraMatches(rows, 'A'), report.summary.extraPairs);
+  assert.equal(extraMatches(rows, 'B'), report.summary.extraPairs);
+  assert.deepEqual(verifyWorkbook(writeWorkbook(sheets), sheets), { sheets: 1, rows: 17, cells: 119 });
+});
+
+test('raw separator characters, newlines and equation-like group names survive text export', () => {
+  const a = {
+    ...source('group,id\na,b|c\na|b,c\na,b|c\n"line\nbreak",01\n=SUM(A1),02\n ,03\n,1\n,'),
+    key: 1,
+    scope: 0,
+  };
+  const sheets = reviewSheets([a], audit(a), 'zh');
+  const { rows } = sheets[0];
+  assert.equal(rows[0][6], '分组');
+  assert.deepEqual(rows.slice(1), [
+    ['A', '2', 'b|c', 'b|c', '源文件内重复', '', 'a'],
+    ['A', '4', 'b|c', 'b|c', '源文件内重复', '', 'a'],
+    ['A', '5', '01', '1', '编号改写', '', 'line\nbreak'],
+    ['A', '7', '02', '2', '编号改写', '', '=SUM(A1)'],
+    ['A', '8', '03', '3', '编号改写', '', ' '],
+    ['A', '9', '1', '', '空分组', '', ''],
+    ['A', '10', '', '', '空编号', '', ''],
+  ]);
+  verifyWorkbook(writeWorkbook(sheets), sheets);
+  const unscoped = { ...a, scope: null };
+  assert.equal(reviewSheets([unscoped], audit(unscoped))[0].rows[0].length, 6);
+  assert.throws(() => reviewSheets([unscoped], audit(a)), { code: 'BAD_SOURCE' });
+});
+
+test('scoped review counts the seventh column when checking the shared cell budget', () => {
+  const a = { ...source('id,group\n' + '1,X\n'.repeat(57141)), scope: 1 };
+  const b = { ...source('id,group\n1,'), scope: 1 };
+  assert.equal(reviewSheets([a], audit(a))[0].rows.length, 57142);
+  const guarded = { ...a, get rows() { assert.fail('The limit applies before row expansion.'); } };
+  assert.throws(() => reviewSheets([guarded, b], audit(a, b)), { code: 'TOO_MANY_CELLS' });
+  const clean = { ...source('id,group\n1,A\n1,B'), scope: 1 };
+  const sheets = reviewSheets([clean], audit(clean));
+  assert.equal(verifyWorkbook(writeWorkbook(sheets), sheets).cells, 7);
+});
+
 test('documented sample has 16 flagged records and six extra pairs on either side', () => {
   const a = source(readFileSync(new URL('../samples/orders.csv', import.meta.url), 'utf8'));
   const b = source(readFileSync(new URL('../samples/shipments.csv', import.meta.url), 'utf8'));
@@ -144,6 +209,25 @@ test('CLI review leaves normal and JSON summaries unchanged and verifies the pri
   const failure = run([...args, '--json', '--review', 'private.xlsx'], 1);
   assert.equal(JSON.parse(failure).error.code, 'OUTPUT_EXISTS');
   verifyWorkbook(readFileSync(join(dir, 'private.xlsx')), reviewSheets([a, b], result));
+});
+
+test('scoped CLI reviews include the group values only in the requested local workbook', t => {
+  const first = 'sensitive_team,id,private_note\nsensitive-A,01,private\nsensitive-B,1,private\n,1,private';
+  const second = 'ref,private_group\n1,sensitive-A\n1,sensitive-B';
+  const { dir, run } = fixture(t, { a: first, b: second });
+  const args = ['a', '--key', 'id', '--scope', 'sensitive_team', '--against', 'b',
+    '--right-key', 'ref', '--right-scope', 'private_group', '--review', 'private.xlsx', '--json'];
+  const output = JSON.parse(run(args));
+  const a = { ...source(first, 1), scope: 0 };
+  const b = { ...source(second), scope: 1 };
+  const result = audit(a, b);
+  assert.deepEqual(output, result.summary);
+  const bytes = readFileSync(join(dir, 'private.xlsx'));
+  verifyWorkbook(bytes, reviewSheets([a, b], result));
+  assert.ok(bytes.includes('sensitive-A'));
+  assert.ok(!bytes.includes('sensitive-B'));
+  assert.ok(!bytes.includes('sensitive_team'));
+  assert.ok(!bytes.includes('private'));
 });
 
 test('review preserves a literal BOM and requires explicit delimiter choices when ambiguous', t => {

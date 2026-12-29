@@ -34,5 +34,5 @@ for (const event of ['dragover','drop']) window.addEventListener(event,e=>{
   if (e.dataTransfer?.types.includes('Files')) e.preventDefault();
 });
 renderLanguage();
-try {startWorker();newDemo(param.get('demo')==='single');}
+try {startWorker();newDemo(param.get('demo')==='single',param.get('demo')==='stores');}
 catch {fail({code:'unavailable'});}

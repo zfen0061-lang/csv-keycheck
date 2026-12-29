@@ -51,8 +51,80 @@ test('help can be read without a file', () => {
   const result = spawnSync(process.execPath, [cli, '--help'], { encoding: 'utf8', windowsHide: true });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /--right-key/);
+  assert.match(result.stdout, /--scope/);
+  assert.match(result.stdout, /--right-scope/);
   assert.match(result.stdout, /--fail-on-collision/);
   assert.match(result.stdout, /--xlsx/);
+});
+
+test('scoped audits expose only the grouping flag and count of excluded blank groups', t => {
+  const { run } = fixture(t, {
+    a: 'private_team,id\nprivate-A,001\nprivate-A,1\nprivate-B,1\n,001\n,\nprivate-B,',
+    b: 'ref,secret_group\n1,private-A\n001,private-B\n,private-A\n1,',
+  });
+  const args = ['a', '--key', 'id', '--scope', 'private_team', '--against', 'b',
+    '--right-key', 'ref', '--right-scope', 'secret_group'];
+  assert.deepEqual(JSON.parse(run([...args, '--json', '--fail-on-collision'], 2)), {
+    model: 'excel', files: 2, rows: 10, blankRows: 3, scoped: true, blankScopeRows: 2,
+    distinct: 4, projectedDistinct: 2, changedRows: 2, unsupportedRows: 0, duplicateRows: 0,
+    collisionGroups: 2, lostKeys: 2, affectedRows: 5, exactPairs: 1, projectedPairs: 3, extraPairs: 2,
+  });
+  assert.match(run(args), /Grouping: exact text.*Blank groups with nonempty keys: 2/);
+});
+
+test('the default scope selector resolves by name in each file and compares unmodified text', t => {
+  const { run } = fixture(t, {
+    a: 'id,private_team\n001,01\n001,X\n001,Y \n001, \n001,é\n001,__proto__',
+    b: 'private_team,id\n1,1\nx,1\nY,1\n ,001\ne\u0301,1\n__proto__,001',
+  });
+  const args = ['a', '--key', 'id', '--against', 'b', '--model', 'js', '--fail-on-collision', '--json'];
+  assert.equal(JSON.parse(run(args, 2)).collisionGroups, 1);
+  const s = JSON.parse(run([...args, '--scope', 'private_team']));
+  assert.equal(s.distinct, 10);
+  assert.equal(s.projectedDistinct, 10);
+  assert.equal(s.exactPairs, 2);
+  assert.equal(s.projectedPairs, 2);
+  assert.equal(s.duplicateRows, 0);
+  assert.equal(s.blankScopeRows, 0);
+  assert.equal(s.collisionGroups, 0);
+});
+
+test('headerless scopes support different column positions without modifying source exports', t => {
+  const { run, dir } = fixture(t, { a: 'private,01\nsecret,1', b: '1,private\n1,secret' });
+  const left = ['a', '--key', '2', '--scope', '1', '--no-header', '--json'];
+  const single = JSON.parse(run(left));
+  assert.equal(single.scoped, true);
+  assert.equal(single.collisionGroups, 0);
+  assert.equal(single.extraPairs, null);
+  const s = JSON.parse(run([...left, '--against', 'b', '--right-key', '1',
+    '--right-scope', '2', '--xlsx', 'private.xlsx']));
+  assert.equal(s.exactPairs, 1);
+  assert.equal(s.extraPairs, 1);
+  verifyWorkbook(readFileSync(join(dir, 'private.xlsx')), [
+    { name: 'File A', hasHeader: false, rows: [['private', '01'], ['secret', '1']] },
+    { name: 'File B', hasHeader: false, rows: [['1', 'private'], ['1', 'secret']] },
+  ]);
+});
+
+test('scope selection rejects missing, ambiguous and overlapping columns before export', t => {
+  const { run, errorCode, dir } = fixture(t, {
+    a: 'id,private_team\n001,X', b: 'id,other\n1,X', duplicate: 'id,secret,secret\n1,X,Y',
+    numeric: 'id,1\n1,X',
+  });
+  const key = ['--key', 'id'];
+  const left = ['a', ...key, '--scope', 'private_team'];
+  const pair = [...left, '--against', 'b'];
+  assert.equal(errorCode([...left, '--right-scope', 'other']), 'USAGE');
+  assert.equal(errorCode(['a', ...key, '--against', 'b', '--right-scope', 'other']), 'USAGE');
+  assert.equal(errorCode(['a', ...key, '--scope', 'index:1']), 'SCOPE_CONFLICT');
+  assert.equal(errorCode([...pair, '--right-scope', '1', '--review', 'private.xlsx']), 'SCOPE_CONFLICT');
+  assert.ok(!existsSync(join(dir, 'private.xlsx')));
+  assert.equal(errorCode(pair), 'SCOPE_UNKNOWN');
+  assert.equal(errorCode(['duplicate', ...key, '--scope', 'secret']), 'SCOPE_AMBIGUOUS');
+  assert.equal(errorCode(['numeric', ...key, '--scope', '1']), 'SCOPE_AMBIGUOUS');
+  assert.equal(JSON.parse(run(['numeric', ...key, '--scope', 'name:1', '--json'])).scoped, true);
+  assert.equal(errorCode(['a', ...key, '--scope', '0']), 'SCOPE_RANGE');
+  assert.equal(errorCode(['a', '--no-header', '--key', '1', '--scope', 'private_team']), 'SCOPE_INDEX');
 });
 
 test('JSON is one anonymous, allowlisted summary with explicit null pair counts', t => {

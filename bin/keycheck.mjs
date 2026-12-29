@@ -14,6 +14,8 @@ const help = [
   '  --key COLUMN           Exact header or 1-based index. Force name:1 or index:1.',
   '  --against FILE         Compare with a second file, using the same key by default.',
   '  --right-key COLUMN     Select a different key for the second file.',
+  '  --scope COLUMN         Compare IDs only within identical, nonempty text groups.',
+  '  --right-scope COLUMN   Override the group column for the second file.',
   '  --no-header            Treat both first rows as data. Use column indices.',
   '  --model MODEL          excel (default) or js.',
   '  --delimiter FORMAT     auto, comma, tab, semicolon or pipe.',
@@ -23,7 +25,7 @@ const help = [
   '  --json                 Write an anonymous summary to stdout.',
   '  --fail-on-collision    Exit 2 on projected collisions. Errors exit 1.',
   '  --xlsx FILE.xlsx       Save a verified workbook containing all original cells.',
-  '  --review FILE.xlsx     Save flagged IDs, source lines and per-row extra matches.',
+  '  --review FILE.xlsx     Save flagged IDs, lines, extra matches and any groups.',
   '  --review-lang LANG     Use en (default) or zh for review headers and reasons.',
   '                         Choose one export. Existing files are never overwritten.',
   '  -h, --help             Show this help.',
@@ -33,6 +35,8 @@ const flags = {
   key: { type: 'string' },
   against: { type: 'string' },
   'right-key': { type: 'string' },
+  scope: { type: 'string' },
+  'right-scope': { type: 'string' },
   'no-header': { type: 'boolean' },
   model: { type: 'string' },
   delimiter: { type: 'string' },
@@ -85,8 +89,12 @@ function options(args) {
   if (positionals.length !== 1 || !positionals[0].trim() || !values.key) {
     throw new CliError('USAGE', 'Supply one input file and --key COLUMN. See --help.');
   }
-  if (!values.against && (values['right-key'] || values['right-delimiter'] || values['right-encoding'])) {
+  if (!values.against && (values['right-key'] || values['right-scope'] ||
+      values['right-delimiter'] || values['right-encoding'])) {
     throw new CliError('USAGE', 'Options for the second file require --against FILE.');
+  }
+  if (values['right-scope'] && !values.scope) {
+    throw new CliError('USAGE', 'Use --right-scope together with --scope.');
   }
   values.model ??= 'excel';
   if (!['excel', 'js'].includes(values.model)) {
@@ -132,26 +140,27 @@ function readInput(path, label) {
   }
 }
 
-function keyIndex(table, selector, label) {
+function columnIndex(table, selector, label, kind) {
+  const column = kind === 'SCOPE' ? 'group' : 'key';
   const forcedIndex = selector.startsWith('index:');
   const forcedName = selector.startsWith('name:');
   const value = forcedIndex ? selector.slice(6) : forcedName ? selector.slice(5) : selector;
   const match = table.hasHeader ? table.rows[0].indexOf(value) : -1;
   if (forcedIndex || (!forcedName && /^\d+$/.test(value))) {
     if (!forcedIndex && match >= 0) {
-      throw new CliError('KEY_AMBIGUOUS', label + ' has a numeric header. Use name:N or index:N.');
+      throw new CliError(kind + '_AMBIGUOUS', label + ' has a numeric header. Use name:N or index:N.');
     }
     if (!/^[1-9]\d*$/.test(value) || Number(value) > table.headers.length) {
-      throw new CliError('KEY_RANGE', label + ' needs a valid 1-based column index.');
+      throw new CliError(kind + '_RANGE', label + ' needs a valid 1-based ' + column + ' column index.');
     }
     return Number(value) - 1;
   }
-  if (!table.hasHeader) throw new CliError('KEY_INDEX', 'Use a 1-based index with --no-header.');
+  if (!table.hasHeader) throw new CliError(kind + '_INDEX', 'Use a 1-based index with --no-header.');
   if (!value.trim() || match < 0) {
-    throw new CliError('KEY_UNKNOWN', label + ' has no matching nonblank header. Use an exact name or index.');
+    throw new CliError(kind + '_UNKNOWN', label + ' has no matching nonblank ' + column + ' header. Use an exact name or index.');
   }
   if (table.rows[0].lastIndexOf(value) !== match) {
-    throw new CliError('KEY_AMBIGUOUS', label + ' has a duplicate key header. Use a 1-based index.');
+    throw new CliError(kind + '_AMBIGUOUS', label + ' has a duplicate ' + column + ' header. Use a 1-based index.');
   }
   return match;
 }
@@ -159,6 +168,7 @@ function keyIndex(table, selector, label) {
 function loadTable(opts, right) {
   const label = right ? 'File B' : 'File A';
   const selector = right ? (opts['right-key'] ?? opts.key) : opts.key;
+  const groupSelector = right ? (opts['right-scope'] ?? opts.scope) : opts.scope;
   const encoding = right ? (opts['right-encoding'] ?? opts.encoding) : opts.encoding;
   const format = right ? (opts['right-delimiter'] ?? opts.delimiter) : opts.delimiter;
   const delimiter = delimiters.get(format ?? 'auto');
@@ -178,7 +188,13 @@ function loadTable(opts, right) {
   if (table.hasHeader && table.rows.length === 1) {
     throw new CliError('NO_DATA', label + ' has a header but no data. Check --no-header.');
   }
-  return { ...table, key: keyIndex(table, selector, label) };
+  const key = columnIndex(table, selector, label, 'KEY');
+  if (groupSelector === undefined) return { ...table, key };
+  const scope = columnIndex(table, groupSelector, label, 'SCOPE');
+  if (scope === key) {
+    throw new CliError('SCOPE_CONFLICT', label + ' needs different key and group columns.');
+  }
+  return { ...table, key, scope };
 }
 
 function exportWorkbook(opts, files, result) {
@@ -217,6 +233,10 @@ function publicSummary(summary) {
     'exactPairs', 'projectedPairs', 'extraPairs',
   ];
   if (!['excel', 'js'].includes(result.model)) throw new Error();
+  if (summary.scoped === true) {
+    result.scoped = true;
+    counts.push('blankScopeRows');
+  }
   for (const field of counts) {
     const value = summary[field];
     if (!Number.isSafeInteger(value) && !(field.endsWith('Pairs') && value === null)) throw new Error();
@@ -234,6 +254,7 @@ function report(s) {
     'Duplicate rows: ' + s.duplicateRows,
     'Collision groups: ' + s.collisionGroups + '   Affected rows: ' + s.affectedRows,
   ];
+  if (s.scoped) lines.push('Grouping: exact text   Blank groups with nonempty keys: ' + s.blankScopeRows);
   if (s.files === 2) {
     lines.push('Join pairs: ' + s.exactPairs + ' -> ' + s.projectedPairs + '   Extra pairs: ' + s.extraPairs);
   }

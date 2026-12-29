@@ -22,8 +22,25 @@ function openInput(edit=false) {
   const data=[];
   let total=edit?state.inputs.length:1;
   let applying=false;
+  const useScope=el('input');
+  useScope.type='checkbox'; useScope.id='useScope';
+  useScope.checked=draftSpecs[0]?.scope!=null;
+  const switcher=el('label','line check scope-check');
+  switcher.append(useScope,t('groupToggle'));
+  const guide=el('div','scope-guide');
+  const illustration=el('a','',t('tryStores'));
+  illustration.href='?lang='+(zh?'zh':'en')+'&demo=stores';
+  illustration.target='_blank'; illustration.rel='noopener noreferrer';
+  guide.append(el('span','',t('groupGuide')),illustration);
+  guide.hidden=!useScope.checked;
+  useScope.onchange=()=>{
+    guide.hidden=!useScope.checked;
+    for (const editor of data) editor.scopeMode();
+    sync();
+  };
   function sync() {
-    check.disabled=applying||data.length<total||data.slice(0,total).some(d=>!d.ready);
+    check.disabled=applying||data.length<total||data.slice(0,total).some(d=>!d.ready||
+      (useScope.checked&&(d.spec.scope==null||d.spec.scope===d.spec.key)));
   }
   function mode(next) {
     total=next;
@@ -37,8 +54,8 @@ function openInput(edit=false) {
   async function apply() {
     if (check.disabled || applying) return;
     applying=true;check.textContent=t('busy');error.hidden=true;sync();
-    const inputs=data.slice(0,total).map(x=>({...x.spec}));
-    const uneditedSample=state.demo&&edit&&inputs.every((f,i)=>f.text===Object.values(sampleData)[i]&&!f.bytes&&f.key===0&&f.header&&f.delimiter===',');
+    const inputs=data.slice(0,total).map(x=>({...x.spec,scope:useScope.checked?x.spec.scope:null}));
+    const uneditedSample=state.demo&&edit&&!useScope.checked&&inputs.every((f,i)=>f.text===Object.values(sampleData)[i]&&!f.bytes&&f.key===0&&f.header&&f.delimiter===',');
     try { await analyze(inputs,uneditedSample); }
     catch(err){ error.textContent=describeError(err); error.hidden=false; }
     finally { applying=false;check.textContent=t('check');sync(); }
@@ -48,6 +65,7 @@ function openInput(edit=false) {
     const spec=draftSpecs[i]??{key:0,text:'',header:true,delimiter:'auto',encoding:'auto'};
     const previous=draftSpecs[i]?state.report.files[i]:null;
     let anchor=previous?{key:spec.key,header:spec.header,name:previous.headers[spec.key]}:null;
+    let groupAnchor=previous&&spec.scope!=null?{key:spec.scope,header:spec.header,name:previous.headers[spec.scope]}:null;
     const box=el('section','draft');
     const editor={spec,box,ready:false};
     data.push(editor);box.dataset.side=letter;
@@ -72,17 +90,28 @@ function openInput(edit=false) {
     const hbox=el('label','line check');hbox.append(header,t('header'));
     const dropdown=el('select');dropdown.disabled=true;
     const keyField=field(t('key'),dropdown,'key');
+    const groupSelect=el('select','scope'); groupSelect.disabled=true;
+    const groupField=field(t('groupColumn'),groupSelect,'scope-field');
     const peek=el('div','preview');peek.setAttribute('role','status');
     box.append(head,area,fileRow,conf,hbox,keyField,peek);
     block.append(box);
     let timer, meta, revision=0, readRevision=0;
+    editor.scopeMode=()=>{
+      if (useScope.checked) keyField.after(groupField);
+      else groupField.remove();
+      if (editor.ready) display();
+    };
+    editor.scopeMode();
+    function resetColumns() {
+      anchor=null;groupAnchor=null;spec.key=0;spec.scope=null;
+    }
     function paintMode() {
       area.hidden=!!spec.bytes; enc.disabled=!spec.bytes; fileRow.hidden=!spec.bytes;
       if (spec.bytes) {
         const replace=button(t('replace'),()=>{
           ++readRevision;
           delete spec.bytes;delete spec.name;
-          anchor=null;spec.text='';area.value='';spec.key=0;paintMode();area.focus();schedule();
+          resetColumns();spec.text='';area.value='';paintMode();area.focus();schedule();
         },'bare');
         fileRow.replaceChildren(el('span','file-note',safeView(clip(spec.name))),replace);
       }
@@ -91,6 +120,7 @@ function openInput(edit=false) {
       ++revision;clearTimeout(timer);
       editor.ready=false;error.hidden=true;
       dropdown.replaceChildren();dropdown.disabled=true;
+      groupSelect.replaceChildren();groupSelect.disabled=true;
       peek.className='preview';peek.textContent=t('refresh');sync();
     }
     function problem(text) {
@@ -98,11 +128,18 @@ function openInput(edit=false) {
     }
     function display() {
       const d={',':'comma','\t':'tab',';':'semi','|':'pipe'};
+      peek.classList.remove('warning');
       peek.replaceChildren(el('div','',t('rows',n(meta.total))+' · '+t(d[meta.delimiter])+' · '+meta.encoding.toUpperCase()));
+      if (useScope.checked && (spec.scope==null || spec.scope===spec.key)) {
+        peek.classList.add('warning');
+        peek.append(t(meta.headers.length<2?'scopeNeedsColumn':spec.scope==null?'pickScope':'BAD_SCOPE'));
+        return;
+      }
       peek.append(t('peek')+' · ');
       for (const [k,row] of meta.preview.entries()) {
         const value=row[spec.key];
         if (k) peek.append(' / ');
+        if (useScope.checked) peek.append(codeBox(row[spec.scope]||'""'),' · ');
         peek.append(codeBox(value===''?'""':value));
       }
     }
@@ -115,20 +152,30 @@ function openInput(edit=false) {
           const preview=await rpc('preview',spec);
           if (revision!==token || !box.isConnected) return;
           meta=preview;
-          let chosen=anchor?.key ?? spec.key;
-          if (anchor?.header && spec.header) {
-            chosen=meta.headers.indexOf(anchor.name);
-            if (chosen!==meta.headers.lastIndexOf(anchor.name)) chosen=-1;
-          }
+          // Follow a user-selected header only when the preview still identifies it uniquely.
+          const locate=(selection,fallback)=>{
+            if (!selection?.header||!spec.header) return selection?.key??fallback;
+            const found=meta.headers.indexOf(selection.name);
+            return found===meta.headers.lastIndexOf(selection.name)?found:-1;
+          };
+          const chosen=locate(anchor,spec.key);
+          const by=locate(groupAnchor,spec.scope);
+          spec.scope=Number.isInteger(by)&&by>=0&&by<meta.headers.length?by:null;
           const reset=chosen<0 || chosen>=meta.headers.length;
           if (reset) {
             const placeholder=new Option(t('key')+'…','');placeholder.disabled=true;
             dropdown.add(placeholder);
           }
+          const groupPlaceholder=new Option(t('pickGroup'),'');
+          groupPlaceholder.disabled=true;groupSelect.add(groupPlaceholder);
           for (const [index,name] of meta.headers.entries()) {
-            dropdown.add(new Option((index+1)+' · '+safeView(name),index));
+            const column=(index+1)+' · '+safeView(name);
+            dropdown.add(new Option(column,index));
+            groupSelect.add(new Option(column,index));
           }
           dropdown.disabled=false;
+          groupSelect.value=spec.scope==null?'':String(spec.scope);
+          groupSelect.disabled=false;
           if (reset) {
             dropdown.value='';peek.textContent=t('chooseColumn');peek.classList.add('warning');sync();return;
           }
@@ -144,7 +191,7 @@ function openInput(edit=false) {
       const token=++readRevision;
       invalidate();
       // Do not reuse a previous file after a rejected import.
-      anchor=null;delete spec.bytes;delete spec.name;spec.text='';area.value='';spec.key=0;
+      resetColumns();delete spec.bytes;delete spec.name;spec.text='';area.value='';
       paintMode();
       if (files.length!==1) { problem(t('onlyOne'));return; }
       if (file.size>8*1024*1024) { problem(t('TOO_LARGE'));return; }
@@ -170,11 +217,19 @@ function openInput(edit=false) {
       anchor={key:spec.key,header:spec.header,name:meta.headers[spec.key]};
       peek.classList.remove('warning');editor.ready=true;display();sync();
     };
+    groupSelect.onchange=()=>{
+      spec.scope=groupSelect.value===''?null:Number(groupSelect.value);
+      groupAnchor=spec.scope==null?null:{key:spec.scope,header:spec.header,name:meta.headers[spec.scope]};
+      if (editor.ready) display();
+      sync();
+    };
     paintMode(); schedule();
   }
   createEditor(0);mode(total);
   foot.append(tips,check);
-  target.append(controls,block,error,foot);
+  const tools=el('div','line group-tools');
+  tools.append(controls,switcher);
+  target.append(tools,guide,block,error,foot);
   if (!edit) block.querySelector('textarea')?.focus();
 }
 async function openDetail(index) {
@@ -200,6 +255,7 @@ async function openDetail(index) {
     }
     if (!lines) {
       lead.replaceChildren(t('output')+' · ',codeBox(g.value));
+      if (g.scope!=null) lead.prepend(t('groupName')+' · ',codeBox(g.scope),el('br'));
       info.textContent=pair?t('pairHelp',n(g.a),n(g.b),n(g.exact),n(g.extra)):t('singleHelp',n(g.total));
     }
     const entries=lines?g.items:g.members;
@@ -218,7 +274,7 @@ async function openDetail(index) {
     }
     details.replaceChildren(physical);
     if (!lines) details.append(el('p','muted',t('countHelp')));
-    if (g.clipped||entries.some(e=>e.clipped)) details.append(el('p','muted',t('clipped')));
+    if (g.clipped||g.scopeClipped||entries.some(e=>e.clipped)) details.append(el('p','muted',t('clipped')));
     const pages=Math.ceil(g.total/(lines?30:20));
     if (pages>1) {
       const bar=el('div','pager');
@@ -244,10 +300,14 @@ function openHelp() {
   for(const [a,b] of [['whyTitle','whyText'],['mathTitle','mathText'],['privacyTitle','privacyText']]) {
     target.append(el('h3','',t(a)),el('p','muted',t(b)));
   }
+  target.append(el('h3','',t('groupToggle')),el('p','muted',t('groupGuide')));
   target.append(el('h3','',t('reviewFile')),el('p','muted',t('reviewNote')));
   const buttons=el('div','actions');
   for(const [name,raw] of Object.entries(sampleData)) {
     buttons.append(button(name+'.csv',()=>download(name+'.csv',raw,'text/csv;charset=utf-8')));
+  }
+  for (const file of storeFiles()) {
+    buttons.append(button(file.name,()=>download(file.name,file.text,'text/csv;charset=utf-8')));
   }
   target.append(el('h3','',t('sampleFiles')),buttons);
 }
@@ -257,7 +317,10 @@ function openReport() {
   // Keep an explicit allowlist. Never serialize the inputs, headers, groups, or examples.
   const keys=['files','rows','blankRows','distinct','projectedDistinct','changedRows','unsupportedRows',
     'duplicateRows','collisionGroups','lostKeys','affectedRows','exactPairs','projectedPairs','extraPairs'];
-  const lines=['# CSV KeyCheck 0.1.0','', '- '+t('model')+' · '+(s.model==='js'?'JS Number':'Excel 15')];
+  const lines=['# CSV KeyCheck 0.2.0','', '- '+t('model')+' · '+(s.model==='js'?'JS Number':'Excel 15')];
+  if (s.scoped) {
+    lines.push('- '+t('scopedReport'),'- '+t('blankScopeRows')+' · '+s.blankScopeRows);
+  }
   for (const k of keys) {
     if (s[k]!==null) lines.push('- '+t(k==='rows'?'totalRows':k)+' · '+s[k]);
   }
@@ -292,6 +355,7 @@ async function exportWorkbook(review=false) {
     const {bytes,stats}=await rpc('export',{review,lang:zh?'zh':'en'});
     download(review?'keycheck-review.xlsx':'keycheck-originals.xlsx',bytes,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     notifyUser(t('saved',n(stats.cells),n(stats.sheets)));
-  } catch(err) {fail(review&&err.code==='TOO_MANY_CELLS'?{code:'reviewLimit'}:err);}
+  } catch(err) {fail(review&&err.code==='TOO_MANY_CELLS'?
+    {code:state.report.summary.scoped?'scopedReviewLimit':'reviewLimit'}:err);}
   finally {text.textContent=t(key);setBusy(false);}
 }

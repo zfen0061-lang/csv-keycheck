@@ -46,6 +46,8 @@ node bin/keycheck.mjs orders.csv --key id --encoding gb18030 --against shipments
 | `--key COLUMN` | Required. Use the exact, case-sensitive original header or a 1-based column number. |
 | `--against FILE` | Add a second file for the join check. The same column selector applies to both files by default. |
 | `--right-key COLUMN` | Select a different key in the second file. |
+| `--scope COLUMN` | Check IDs within an exact text group, such as a store, tenant or region. Use a different column from the ID. |
+| `--right-scope COLUMN` | Override the group selector in the second file. Requires both `--scope` and `--against`. |
 | `--no-header` | Keep the first row of each file as data. Select columns by number. |
 | `--delimiter FORMAT` | Choose `auto` (default), `comma`, `tab`, `semicolon` or `pipe`. |
 | `--encoding NAME` | Choose `auto` (default), `utf-8`, `gb18030`, `utf-16le`, `utf-16be` or `windows-1252`. |
@@ -54,7 +56,7 @@ node bin/keycheck.mjs orders.csv --key id --encoding gb18030 --against shipments
 | `--json` | Write a single aggregate JSON object to standard output. |
 | `--fail-on-collision` | Exit with 2 when at least one collision group exists. |
 | `--xlsx FILE.xlsx` | Write all original cells to a new text-formatted workbook after in-memory verification. |
-| `--review FILE.xlsx` | Write flagged IDs, source locations and per-row extra match counts. Use one export option per run. |
+| `--review FILE.xlsx` | Write flagged IDs, source locations, extra match counts and any selected group values. Use one export option per run. |
 | `--review-lang LANG` | Choose English (`en`, default) or Chinese (`zh`) labels and reasons for `--review`. |
 | `-h`, `--help` | Show built-in help. |
 
@@ -65,6 +67,33 @@ Automatic decoding removes a UTF-8 or UTF-16 byte order mark once. A second lead
 Automatic delimiter detection samples up to 32 nonempty records. If several separators still give consistent column counts, it keeps checking later records for evidence. The command returns `AMBIGUOUS_DELIMITER` if multiple candidates remain. For example, a headerless file with `001;3,14` and `1;1,15` could contain decimal commas. Use `--no-header --key 1 --delimiter semicolon` to check the first field as an ID. For a tab-separated file, use `--delimiter tab`. A literal tab and the two characters `\t` are also accepted.
 
 If a file opens with an Excel directive such as `sep=;`, the check stops with `SEP_DIRECTIVE`. Remove that line from a copy, then choose the separator explicitly. Use `--right-delimiter` when only the second file needs a different separator.
+
+## Check IDs within a group
+
+If order numbers are unique only within each region, the same number in two regions can refer to different orders. Compare the included orders with and without a region requirement.
+
+~~~sh
+node bin/keycheck.mjs samples/orders.csv --key order_id --json
+node bin/keycheck.mjs samples/orders.csv --key order_id --scope region --json
+~~~
+
+The first command reports 3 collision groups. The second reports 0 because `00123` belongs to North and `123` belongs to South, and the other collisions also cross regions. Both runs still report 7 changed rows. Choose a group only when the real join requires it. If the downstream system joins by ID alone, run the first check.
+
+For two files with different group headers, select each one explicitly.
+
+~~~sh
+node bin/keycheck.mjs samples/store-orders.csv --key order_id --scope store --against samples/store-shipments.csv --right-key reference --right-scope branch --review grouped.xlsx
+~~~
+
+The [two-store example](https://zfen0061-lang.github.io/csv-keycheck/?lang=en&demo=stores) goes from 1 exact pair to 3 projected pairs within stores. Omitting both group options gives 3 exact pairs and 6 projected pairs across stores.
+
+Both group selectors follow the same rules as `--key`. With `--scope store` alone, the CLI finds the header `store` independently in each file. With `--scope 2` it uses column 2 in both. Use `--right-scope` if the group has a different name or position in B. With `--no-header`, select both ID and group by number.
+
+- The group must match exactly before two IDs can match. Neither numeric model changes group text. For example, groups `01` and `1` remain distinct, as do `North`, `north` and `North ` with a trailing space.
+- Each combination of group and ID counts as a distinct key. Collisions and repeats are counted only within a group. A repeated key in A still contributes all its matching row pairs in the same group in B.
+- An empty ID or empty group excludes the row from matching and projection. The JSON summary adds only `scoped: true` and `blankScopeRows`. The latter counts empty groups with nonempty IDs. If both values are empty, only `blankRows` increases. A group consisting of spaces is a literal value.
+
+Without `--scope` the JSON fields and six-column review layout are unchanged.
 
 ## Read the results
 
@@ -90,6 +119,7 @@ The sheet lists A first, then B, in original record order. **Source line** is th
 - **Reason** can combine a collision, a changed ID, a duplicate in that file or an ID kept as written for manual review. Each affected row appears once. Blank IDs also appear.
 - Duplicates include the first occurrence in the affected file. An ID appearing once in each file is an ordinary match. A repeat in A does not by itself flag a unique occurrence in B.
 - **Extra matches** counts rows on the opposite side with the same projected ID and a different original ID. Empty keys never match, so their count is zero. The column stays empty in single-file mode.
+- In grouped mode, **Group** is the seventh column and contains the original group text. Only matches in that group contribute to the count. A missing group with a nonempty ID appears as **Blank group** with an empty projected ID and zero extra matches in a two-file check. A row missing both values appears once as **Blank ID**.
 
 A clean audit creates a header-only review sheet. For Chinese headers and reasons, add `--review-lang zh`. Use `--review` and `--xlsx` in separate runs with different output names.
 
@@ -101,8 +131,8 @@ A clean audit creates a header-only review sheet. For Chinese headers and reason
 | `1` | Invalid arguments, unreadable input, malformed CSV, or export failure. Standard output stays empty. Diagnostics go to standard error as text or, with `--json`, a JSON object containing `error.code` and `error.message`. |
 | `2` | The collision gate fired. The summary and any requested workbook were produced successfully. |
 
-For CI, run the audit with `--json --fail-on-collision` and let the job use its exit code. The text and JSON summaries omit raw values, headers and file paths. Shell command history and CI command logs may still contain the arguments. Use numeric selectors if header names are sensitive.
+For CI, run the audit with `--json --fail-on-collision` and let the job use its exit code. The text and JSON summaries omit IDs, group values, original headers and file paths. Shell command history and CI command logs may still contain the arguments. Use numeric selectors if header names are sensitive.
 
-**Keep workbooks private.** A `--review` file contains flagged IDs and original source lines. It omits other columns. A `--xlsx` file contains every original column, including unselected data, with a separate sheet per input. Headerless inputs retain the first row as ordinary data. Both exports store every cell as text, including formula-like strings. The writer verifies each generated cell against the requested sheet before exclusively creating the output. It refuses to overwrite existing files.
+**Keep workbooks private.** A `--review` file contains flagged IDs, original source lines and any selected group values. It omits unrelated columns. A `--xlsx` file contains every original column, including unselected data, with a separate sheet per input. Headerless inputs retain the first row as ordinary data. Both exports store every cell as text, including formula-like strings. The writer verifies each generated cell against the requested sheet before exclusively creating the output. It refuses to overwrite existing files.
 
-Each regular input file and its decoded UTF-8 representation are limited to 8 MiB. Each file may contain up to 100,001 records including the header, 256 columns and 400,000 cells. Workbook export additionally limits the combined sheets to 400,000 cells and 64 MiB, with up to 32,767 UTF-16 code units and 253 line feeds per cell. The six-column review sheet fits up to 66,665 flagged records plus its header. Larger reviews fail before writing a file. If only export fails, omit the export options to get the audit summary.
+Each regular input file and its decoded UTF-8 representation are limited to 8 MiB. Each file may contain up to 100,001 records including the header, 256 columns and 400,000 cells. Workbook export additionally limits the combined sheets to 400,000 cells and 64 MiB, with up to 32,767 UTF-16 code units and 253 line feeds per cell. The review sheet fits up to 66,665 flagged records with six columns or 57,141 with seven columns when grouped, plus its header. Larger reviews fail before writing a file. If only export fails, omit the export options to get the audit summary.

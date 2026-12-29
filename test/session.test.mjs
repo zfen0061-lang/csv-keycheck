@@ -85,3 +85,88 @@ test('the UI clips long keys but searches and exports using the originals',()=>{
   assert.ok(!/[\uD800-\uDFFF]/u.test(item.value));
   verifyWorkbook(rpc({type:'export'}).bytes,[{name:'File A',rows:[['id'],[key]]}]);
 });
+
+test('scope columns survive model switches and failed drafts without changing legacy results',()=>{
+  const rpc=createSession();
+  const left={text:'shop,id\nalpha,1234567890123456\nbeta,1234567890123456',key:1,scope:0};
+  const right={bytes:new TextEncoder().encode('1234567890123450,alpha\n1234567890123456,beta'),header:false,key:0,scope:1};
+  assert.equal(rpc({type:'preview',data:left}).scope,0);
+  assert.equal(rpc({type:'preview',data:right}).scope,1);
+  assert.equal(rpc({type:'preview',data:b}).scope,null);
+  assert.throws(()=>rpc({type:'preview',data:{...left,scope:'private'}}),{code:'BAD_SCOPE'});
+  const run=files=>rpc({type:'run',data:{files,model:'excel'}});
+  const initial=run([left,right]);
+  assert.deepEqual(initial.files.map(f=>[f.key,f.scope]),[[1,0],[0,1]]);
+  assert.equal(initial.summary.scoped,true);
+  assert.equal(initial.summary.exactPairs,1);
+  assert.equal(initial.summary.extraPairs,1);
+  assert.doesNotMatch(JSON.stringify([initial.summary,initial.stats,initial.counts]),/alpha|beta|shop|123456/);
+  assert.throws(()=>run([left,{...right,scope:null}]),{code:'SCOPE_MISMATCH'});
+  assert.throws(()=>run([{...left,scope:1},right]),{code:'BAD_SCOPE'});
+  assert.throws(()=>run([left,{...right,scope:2}]),{code:'BAD_SCOPE'});
+  assert.equal(rpc({type:'example'}).group.scope,'alpha');
+  const switched=rpc({type:'switch',data:{model:'js'}});
+  assert.deepEqual(switched.files.map(f=>[f.key,f.scope]),[[1,0],[0,1]]);
+  assert.equal(switched.summary.extraPairs,0);
+  assert.equal(switched.summary.exactPairs,1);
+  assert.equal(switched.summary.distinct,3);
+  assert.deepEqual(rpc({type:'switch',data:{model:'excel'}}).summary,initial.summary);
+  const legacy=run([{...left,scope:null}]);
+  assert.equal(legacy.files[0].scope,null);
+  assert.ok(!Object.hasOwn(legacy.summary,'scoped'));
+  assert.ok(!Object.hasOwn(rpc({type:'example'}).group,'scope'));
+});
+
+test('scope isolates physical source lines including quoted multiline values and excluded rows',()=>{
+  const rpc=createSession();
+  const text='shop,id\n"east\nshop",01\nwest,01\n"east\nshop",1\n,1\nwest,\n,';
+  const info=rpc({type:'run',data:{files:[{text,key:1,scope:0}]}});
+  assert.equal(info.summary.blankRows,2);
+  assert.equal(info.summary.blankScopeRows,1);
+  assert.equal(info.summary.duplicateRows,0);
+  const {group}=rpc({type:'example'});
+  assert.equal(group.scope,'east\nshop');
+  assert.equal(group.scopeClipped,false);
+  assert.deepEqual(group.members.map(m=>m.la),[2,5]);
+  assert.deepEqual(rpc({type:'sources',data:{index:group.index}}).items.map(r=>r.line),[2,5]);
+  const west=rpc({type:'list',data:{filter:'all',query:'west'}}).items[0];
+  assert.deepEqual(rpc({type:'sources',data:{index:west.index}}).items.map(r=>r.line),[4]);
+  const sheets=[{name:'File A',rows:[
+    ['shop','id'],['east\nshop','01'],['west','01'],['east\nshop','1'],['','1'],['west',''],['',''],
+  ]}];
+  assert.equal(verifyWorkbook(rpc({type:'export'}).bytes,sheets).cells,14);
+});
+
+test('identical scope excerpts still search and page by complete private values',()=>{
+  const rpc=createSession();
+  const edge='🌱'.repeat(32);
+  const first=edge+'north-marker'+edge, second=edge+'south-marker'+edge;
+  const left={text:'shop,id\n'+(first+',001\n'+second+',001\n').repeat(35),key:1,scope:0};
+  const right={text:'1,'+first+'\n1,'+second,header:false,key:0,scope:1};
+  const info=rpc({type:'run',data:{files:[left,right]}});
+  assert.equal(info.summary.extraPairs,70);
+  assert.equal(info.summary.collisionGroups,2);
+  const search=query=>rpc({type:'list',data:{filter:'collision',query}});
+  const north=search('north-marker'), south=search('south-marker');
+  assert.equal(north.total,1);
+  assert.equal(south.total,1);
+  assert.equal(search('North-marker').total,0);
+  const group=north.items[0];
+  assert.equal(group.scope,south.items[0].scope);
+  assert.notEqual(group.index,south.items[0].index);
+  for(const g of [group,rpc({type:'example'}).group,rpc({type:'detail',data:{index:group.index}})]) {
+    assert.equal(g.scopeClipped,true);
+    assert.ok(g.scope.length<=100);
+    assert.doesNotMatch(g.scope,/[\uD800-\uDFFF]|marker/u);
+    assert.ok(g.members.every(m=>!Object.hasOwn(m,'scope')));
+  }
+  const page=rpc({type:'sources',data:{index:group.index,page:1}});
+  assert.equal(page.total,36);
+  assert.deepEqual(page.items.map(r=>[r.side,r.line]),[[0,62],[0,64],[0,66],[0,68],[0,70],[1,1]]);
+  const other=rpc({type:'sources',data:{index:south.items[0].index,page:1}});
+  assert.deepEqual(other.items.map(r=>[r.side,r.line]),[[0,63],[0,65],[0,67],[0,69],[0,71],[1,2]]);
+  const exact='a'.repeat(100);
+  rpc({type:'run',data:{files:[{text:'id,shop\n1,'+exact,key:0,scope:1}]}});
+  assert.equal(rpc({type:'example'}).group.scope,exact);
+  assert.equal(rpc({type:'example'}).group.scopeClipped,false);
+});

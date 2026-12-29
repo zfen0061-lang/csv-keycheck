@@ -158,3 +158,140 @@ test('ten billion extra pairs are counted without materializing the join or over
   assert.equal(groups.length, 1);
   assert.equal(groups[0].example.length, 2);
 });
+
+function scopedInput(pairs, reverse = false) {
+  const rows = [['scope', 'id'], ...pairs];
+  const csv = encodeCSV(reverse ? rows.map(([s, id]) => [id, s]) : rows);
+  return {...parseCSV(csv), key: reverse ? 0 : 1, scope: reverse ? 1 : 0};
+}
+
+test('scope isolates counts, skips blank IDs before blank scopes and keeps witnesses private', () => {
+  const left = scopedInput([
+    ['east','001'], ['east','001'], ['west','001'], ['east','1'], ['',''],
+    ['','01'], ['north',''], [' ','1'], ['01','1'], ['1','01'],
+  ]);
+  const right = scopedInput([
+    ['east','1'], ['east','1'], ['east','001'], ['west','1'], ['north','001'],
+    ['1','01'], ['',''], ['','2'], [' ','1'],
+  ], true);
+  const {summary, stats, groups} = audit(left, right);
+  assert.deepEqual(summary, {
+    model:'excel', files:2, scoped:true, rows:19, blankRows:3, blankScopeRows:2,
+    distinct:8, projectedDistinct:6, changedRows:7, unsupportedRows:0, duplicateRows:2,
+    collisionGroups:2, lostKeys:2, affectedRows:8, exactPairs:6, projectedPairs:12, extraPairs:6,
+  });
+  assert.deepEqual(stats, [
+    {rows:10, distinct:6, duplicateRows:1, blankRows:2, blankScopeRows:1},
+    {rows:9, distinct:6, duplicateRows:1, blankRows:1, blankScopeRows:1},
+  ]);
+  const east = groups.find(g => g.scope === 'east');
+  assert.deepEqual(east.example.map(m => [m.raw,m.la,m.lb]), [['001',2,4], ['1',5,2]]);
+  assert.equal(east.extra, 5);
+  assert.equal(east.duplicates, 2);
+  assert.ok(groups.every(g => g.members.every(m => !Object.hasOwn(m,'scope'))));
+  const single = audit(left);
+  assert.equal(single.summary.exactPairs, null);
+  assert.equal(single.summary.collisionGroups, 1);
+  assert.deepEqual(single.stats[0], stats[0]);
+});
+
+test('scope is literal text, never numeric, normalized, trimmed, or joined with an unsafe separator', () => {
+  const scopes = ['1', '01', ' A', 'A', 'a', 'A ', ' ', 'é', 'e\u0301', 'x\ny', '__proto__', 'constructor'];
+  const pairs = scopes.map(s => [s, '0007']);
+  for (const separator of ['', ':', '|', ',', '\t', '\n', '\u001f']) {
+    pairs.push(['a' + separator + 'b', 'c'], ['a', 'b' + separator + 'c']);
+  }
+  const file = scopedInput(pairs);
+  const {summary, groups} = audit(file, file);
+  assert.equal(summary.exactPairs, pairs.length);
+  assert.equal(summary.projectedPairs, pairs.length);
+  assert.equal(summary.distinct, pairs.length);
+  assert.equal(summary.projectedDistinct, pairs.length);
+  assert.equal(summary.duplicateRows, 0);
+  assert.equal(summary.unsupportedRows, 0);
+  assert.deepEqual(groups.filter(g => g.value === '7').map(g => g.scope), scopes);
+  assert.equal(audit(scopedInput([['001','01']]), scopedInput([['1','1']])).summary.extraPairs, 0);
+});
+
+test('scope is optional, validated on each side and omitted from legacy results', () => {
+  const file = scopedInput([['private_scope', 'private_id']]);
+  const plain = input(['private_id']);
+  assert.deepEqual(audit({...plain, scope:null}, plain), audit(plain, plain));
+  assert.ok(!Object.hasOwn(audit(plain).groups[0], 'scope'));
+  assert.ok(!Object.hasOwn(audit(plain).stats[0], 'blankScopeRows'));
+  const {summary, stats} = audit(file, file);
+  assert.doesNotMatch(JSON.stringify({summary, stats}), /private/);
+  for (const scope of [-1, 1, 2, 1.5, 'private_scope', false, NaN, Infinity]) {
+    const bad = {...file, scope};
+    assert.throws(() => audit(bad), err => err.code === 'BAD_SCOPE' && !err.message.includes('private'));
+    assert.throws(() => audit(file, bad), {code:'BAD_SCOPE'});
+  }
+  assert.throws(() => audit(file, plain), {code:'SCOPE_MISMATCH'});
+  assert.throws(() => audit({...plain,scope:null}, file), {code:'SCOPE_MISMATCH'});
+  assert.throws(() => audit({...file, rows:[file.rows[0], [42, 'private_id']]}), {code:'BAD_SCOPE'});
+});
+
+test('scoped counts agree with independent enumeration of randomized tables in both models', () => {
+  let state = 657116;
+  const pick = list => list[((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) >>> 8) % list.length];
+  const ids = ['0','00','1','01','001','','2',' 1','002','A','A|B',
+    '1234567890123456','1234567890123450','9007199254740992','9007199254740993'];
+  const scopes = ['x','x','x','X','01','1','',' ','x|A','__proto__'];
+  const draw = () => Array.from({length:pick([1,3,5,8,12,15])}, () => [pick(scopes),pick(ids)]);
+  function projected(raw, model) {
+    if (!/^\d+$/.test(raw)) return raw;
+    if (model === 'js') return String(BigInt(Number(raw)));
+    const unit = 10n ** BigInt(Math.max(0, String(BigInt(raw)).length - 15));
+    return String(BigInt(raw) / unit * unit);
+  }
+  for (let trial = 0; trial < 300; trial++) {
+    const left = draw(), right = draw(), all = left.concat(right);
+    const a = scopedInput(left), b = scopedInput(right, true);
+    for (const model of ['excel','js']) {
+      const {summary:s,groups} = audit(a, b, model);
+      const valid = all.filter(([scope,id]) => scope && id);
+      const keyCount = rows => new Set(rows.map(pair => JSON.stringify(pair))).size;
+      const after = valid.map(([scope,id]) => [scope,projected(id,model)]);
+      const distinctInFiles = [left,right].map(rows => keyCount(rows.filter(([scope,id]) => scope && id)));
+      assert.equal(s.blankRows, all.filter(([,id]) => !id).length);
+      assert.equal(s.blankScopeRows, all.filter(([scope,id]) => !scope && id).length);
+      assert.equal(s.distinct, keyCount(valid));
+      assert.equal(s.projectedDistinct, keyCount(after));
+      assert.equal(s.duplicateRows, valid.length - distinctInFiles[0] - distinctInFiles[1]);
+      assert.equal(s.changedRows, valid.filter(([,id], i) => after[i][1] !== id).length);
+      assert.equal(s.unsupportedRows, valid.filter(([,id]) => id === ' 1').length);
+      let exact = 0, projectedPairs = 0;
+      for (const [x, id] of left) for (const [y, ref] of right) {
+        if (!x || x !== y || !id || !ref) continue;
+        if (id === ref) exact++;
+        if (projected(id, model) === projected(ref, model)) projectedPairs++;
+      }
+      assert.equal(s.exactPairs, exact);
+      assert.equal(s.projectedPairs, projectedPairs);
+      assert.equal(s.extraPairs, projectedPairs - exact);
+      const affected = after.filter(([scope,value],i) => after.some(([s,v],j) =>
+        scope === s && value === v && valid[i][1] !== valid[j][1]));
+      assert.equal(s.affectedRows, affected.length);
+      assert.equal(s.collisionGroups, keyCount(affected));
+      for (const g of groups.filter(g => g.extra)) {
+        const [x,y] = g.example;
+        assert.deepEqual(left[x.la - 2], [g.scope, x.raw]);
+        assert.deepEqual(right[y.lb - 2], [g.scope, y.raw]);
+        assert.notEqual(x.raw, y.raw);
+      }
+    }
+  }
+});
+
+test('large scoped joins count only pairs sharing an exact scope without enumerating the join', () => {
+  const lines = Array.from({length:100000}, (_, i) => i + 1);
+  function rowsFor(id) {
+    const rows = Array(50000).fill(['01', id]).concat(Array(50000).fill(['1', id]));
+    return {rows, lines, key:1, scope:0, hasHeader:false};
+  }
+  const {summary, groups} = audit(rowsFor('0007'), rowsFor('7'));
+  assert.equal(summary.extraPairs, 5_000_000_000);
+  assert.equal(summary.duplicateRows, 199996);
+  assert.equal(groups.length, 2);
+  assert.equal(groups[1].example[0].la, 50001);
+});

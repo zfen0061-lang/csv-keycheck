@@ -7,11 +7,14 @@ function sessionFail(code) {
   throw Object.assign(new Error(code), {code});
 }
 function readInput(input) {
+  // A preview may have a stale column number while a user edits the table.
+  // Only column indices, never supplied labels or values, belong in metadata.
+  if (input.scope != null && !Number.isInteger(input.scope)) sessionFail('BAD_SCOPE');
   const {text, encoding} = input.bytes
     ? decodeCSV(input.bytes, {encoding: input.encoding})
     : {text:input.text, encoding:'utf-8'};
   const data = parseCSV(text, {header:input.header, delimiter:input.delimiter, stripBOM:!input.bytes});
-  return {...data, key:input.key ?? 0, encoding};
+  return {...data, key:input.key ?? 0, scope:input.scope ?? null, encoding};
 }
 
 // Keep the complete keys in the worker. Return bounded excerpts to the DOM.
@@ -27,7 +30,7 @@ function metadata(file) {
   if (file.rows.length === offset) sessionFail('NO_DATA');
   return {
     headers: file.headers.map(s => excerpt(s, 75)),
-    key:file.key, total:file.rows.length - offset, delimiter:file.delimiter,
+    key:file.key, scope:file.scope, total:file.rows.length - offset, delimiter:file.delimiter,
     encoding:file.encoding, preview:file.rows.slice(offset, offset + 3).map(row=>row.map(s=>excerpt(s,50)))
   };
 }
@@ -37,6 +40,7 @@ function limitedMember(m) {
 function presentGroup(g, index, offset = 0, size = 3) {
   return {
     index, value:excerpt(g.value, 330), clipped:g.value.length > 330,
+    ...(g.scope == null ? {} : {scope:excerpt(g.scope, 100), scopeClipped:g.scope.length > 100}),
     extra:g.extra, exact:g.exact, changed:g.changed, duplicates:g.duplicates,
     total:g.members.length, a:g.a, b:g.b, collision:g.collision,
     members:g.members.slice(offset,offset + size).map(limitedMember),
@@ -86,6 +90,7 @@ export function createSession() {
       if (!Object.hasOwn(filters,filter)) sessionFail('BAD_FILTER');
       let indexes = filters[filter];
       if (query) indexes = indexes.filter(i => groups[i].value.includes(query)
+        || groups[i].scope?.includes(query)
         || groups[i].members.some(m => m.raw.includes(query)));
       const start = page * 10;
       return { total:indexes.length, items:indexes.slice(start,start+10).map(i=>presentGroup(groups[i], i)) };
@@ -114,6 +119,7 @@ export function createSession() {
       let hits = 0;
       for (const [side,f] of files.entries()) {
         for (let row = +f.hasHeader; row < f.rows.length; row++) {
+          if (f.scope != null && f.rows[row][f.scope] !== group.scope) continue;
           const key = f.rows[row][f.key];
           if (!keys.has(key)) continue;
           if (hits++ < page * 30) continue;

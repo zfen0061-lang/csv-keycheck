@@ -26,6 +26,17 @@ In a [desktop Excel check](docs/verification.md#optional-compatibility-checks), 
 
 **Can extra pairs be correct?** In a [reproducible check of 57 public geographic codes](docs/public-codes.md), seven state codes lost a leading zero. No two distinct codes merged. When we joined the original to a copy with those zeros removed, the seven extra pairs recovered the correct matches.
 
+### What if each store reuses the same order numbers?
+
+[Try the two stores](https://zfen0061-lang.github.io/csv-keycheck/?lang=en&demo=stores). North and South both issued order `001`. If your system joins on store **and** order ID, select **Match within groups**. Choose the store column in both files. Only the ID is converted. You can search for a group or an ID.
+
+| Same three orders and two shipments | Exact text pairs | Excel model | Extra |
+| --- | ---: | ---: | ---: |
+| ID alone | 3 | 6 | 3 |
+| Exact store and ID | 1 | 3 | 2 |
+
+Choose the rule your actual join uses. Adding a group can hide a problem if the downstream join ignores that group. Empty groups are skipped. Spaces, case and leading zeros in the group are significant. [Reproduce both totals](docs/verification.md#matching-within-a-group)
+
 ### Check an AI-generated join
 
 A script that matches on the text of the key alone can return all **six** requested rows while getting **two** of them wrong. In the [optional Python exercise](lab/README.md), give a person or a coding assistant two small exports and the matching rules. Grade their row pairs, compare three shortcuts and replay a saved result. The main app works independently of this exercise.
@@ -40,8 +51,8 @@ A script that matches on the text of the key alone can return all **six** reques
 | Output | What it includes |
 | --- | --- |
 | **Export XLSX** | Every original cell in one sheet per input. All values are written as text, including formula-like strings. |
-| **Review XLSX** | Only flagged rows. Includes original IDs, lines, projected values, reasons and extra matches. Sum **A** alone to avoid counting a pair twice. |
-| **Counts report** | Model and totals only. No file names, headers, raw IDs or row locations. Preview the Markdown before sharing. |
+| **Review XLSX** | Flagged rows with original IDs, lines, projected values, reasons and extra matches. When grouping, a seventh column contains the original group. Sum **A** alone to avoid counting a pair twice. |
+| **Counts report** | Model, grouping mode and totals. No file names, headers, group values, raw IDs or row locations. Preview the Markdown before sharing. |
 
 Workbooks contain private data. Both exports are read back and checked against the intended text before download. A review of a clean file has a header only.
 
@@ -63,7 +74,7 @@ The tool compares nonempty keys by exact text. It models unsigned ASCII integers
 
 The browser processes inputs in a local worker. No uploads, external runtime assets, telemetry or saved history. GitHub serves the page and the links you choose to open. Use the standalone file for a fully offline run.
 
-**Limits** · 8 MiB per file and its decoded UTF-8 text, 100,001 records including a header, 256 columns and 400,000 cells per input. A workbook can contain 400,000 cells across its sheets and be up to 64 MiB. A six-column review fits 66,665 flagged rows.
+**Limits** · 8 MiB per file and its decoded UTF-8 text, 100,001 records including a header, 256 columns and 400,000 cells per input. A workbook can contain 400,000 cells across its sheets and be up to 64 MiB. A review fits 66,665 flagged rows, or 57,141 with groups.
 
 ## Reproduce the checks
 
@@ -73,7 +84,7 @@ node tools/build.mjs --check
 node tools/benchmark.mjs
 ~~~
 
-The tests include 500 pairs of generated tables checked under both models against a separate, exhaustive join. A stress case counts ten billion extra pairs without building that join. [Algorithm, workbook checks, Excel and browser tests](docs/verification.md)
+The tests include 500 ungrouped and 300 grouped pairs of generated tables checked under both models against a separate, exhaustive join. A stress case counts ten billion extra pairs without building that join. [Algorithm, workbook checks, Excel and browser tests](docs/verification.md)
 
 **Found an unexpected result?** [Send a small invented example](https://github.com/zfen0061-lang/csv-keycheck/issues/new?template=feedback.md). The most useful detail is the pair you expected to match and what happened instead. Please keep your real files and identifiers private.
 

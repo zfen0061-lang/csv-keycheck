@@ -188,11 +188,51 @@ def inspect_page(browser, path, shots):
     get("#share").click()
     assert not re.search(r"多配|匹配的行对", get("#counts").inner_text())
     get("#close").click()
+
+    # A store is part of a scoped ID. Never count a sale in another store.
+    page.goto(path.as_uri() + "?lang=en&demo=stores")
+    expect(get("#big")).to_have_text("+2")
+    settle()
+    expect(get("#totals")).to_have_text("1 original pair → 3 after conversion")
+    expect(get("#list button")).to_have_count(2)
+    get("#search").fill("North")
+    expect(get("#list button")).to_have_count(1)
+    get("#list button").click()
+    expect(get(".detail-lead")).to_contain_text("North")
+    get('#modal [data-mode="sources"]').click()
+    expect(get("#modal tbody tr")).to_have_count(2)
+    assert [x.inner_text() for x in get("#modal tbody td:last-child").all()] == ["2", "2"]
+    get("#close").click()
+    get("#share").click()
+    text = get("#counts").inner_text()
+    assert "Exact-text groups" in text
+    assert not any(v in text for v in ("North", "South", "branch", "store", "001"))
+    get("#close").click()
+    report = load_workbook(io.BytesIO(download(page, "#reviewFile")))
+    rows = list(report.active.values)
+    assert len(rows) == 6 and rows[0][-1] == "Group"
+    assert [r[-1] for r in rows[1:]] == ["North", "South", "South", "North", "South"]
+    assert sum(int(r[5]) for r in rows[1:] if r[0] == "A") == 2
+    report.close()
+    settle()
+    get("#edit").click()
+    opened()
+    expect(get("#useScope")).to_be_checked()
+    a.locator("select.scope").select_option("0")
+    expect(get("#apply")).to_be_disabled()
+    get("#useScope").uncheck()
+    opened()
+    get("#apply").click()
+    expect(get("#big")).to_have_text("+3")
+    settle()
+    expect(get("#before")).to_have_text("3")
+    expect(get("#after")).to_have_text("6")
+    width_ok()
     context.close()
     assert not requests, requests
     assert not errors, errors
     print(
-        "PASS offline browser · 9 widths · EN/中文 · both models · import, review, reset, XLSX, private reports · zero HTTP requests"
+        "PASS offline browser · 9 widths · EN/中文 · both models · scoped and ordinary joins, XLSX, private reports · zero HTTP requests"
     )
 
 

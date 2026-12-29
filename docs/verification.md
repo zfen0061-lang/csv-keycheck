@@ -39,9 +39,29 @@ The counting pass uses maps and expected linear time in the input size. The UI s
 - Blank keys are exactly empty strings. They are excluded from the join. An unquoted empty physical line outside fields is skipped. Whitespace, Unicode and case are significant.
 - The review includes both views of an extra pair. Sum one side only. Empty keys have zero partners.
 
+## Matching within a group
+
+[Three orders](../samples/store-orders.csv) and [two shipments](../samples/store-shipments.csv) tell two different stories depending on which columns the real system compares. Try [the grouped view](https://zfen0061-lang.github.io/csv-keycheck/?lang=en&demo=stores). In a workflow such as [Power Query](https://support.microsoft.com/en-gb/excel/merge-queries-power-query), check which columns are used in the merge. KeyCheck can hold one of them fixed as exact text.
+
+~~~sh
+node bin/keycheck.mjs samples/store-orders.csv --key order_id --against samples/store-shipments.csv --right-key reference --json
+node bin/keycheck.mjs samples/store-orders.csv --key order_id --scope store --against samples/store-shipments.csv --right-key reference --right-scope branch --json
+~~~
+
+| Within each group | A | B | Exact | Excel-style | Extra |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| North | 1 | 1 | 0 | 1 | 1 |
+| South | 2 | 1 | 1 | 2 | 1 |
+| Sum within stores | 3 | 2 | 1 | 3 | 2 |
+| Compare IDs across all stores | 3 | 2 | 3 | 6 | 3 |
+
+Without grouping, even the exact match count includes two cross-store pairs. The extra count measures the effect of the conversion **within the selected rule**. It does not measure the error of choosing a wrong rule.
+
+The implementation partitions by original group text first, then applies the same counting algorithm inside each partition. A group of `01` stays separate from `1`. No delimiter is inserted between the two fields, so punctuation in either field cannot create a combined-key collision. Clipped UI previews do not determine equality. Empty IDs count as `blankRows`, and remaining rows without a group count as `blankScopeRows`. Both are excluded. The XLSX review retains the original grouping values. The counts report does not.
+
 ## Limits of the simulation
 
-This is a many-to-many inner join on a single column in each table. The only transformed keys are nonempty ASCII digit strings with at most 308 significant digits. Only leading zeros are stripped before counting significant digits.
+This is a many-to-many inner join on one ID column in each table, optionally within one exact-text group column. The only transformed keys are nonempty ASCII digit strings with at most 308 significant digits. Only leading zeros are stripped before counting significant digits.
 
 **Excel model.** Keep the first 15 significant digits. Replace all later digits with zeros. This models one common import outcome. [Excel’s data conversion settings](https://support.microsoft.com/en-us/excel/data-import-and-analysis-options-in-excel) can preserve text instead. Locale, exponent parsing, dates and other type inference are outside this model.
 
@@ -61,7 +81,9 @@ node tools/build.mjs --check
 node tools/benchmark.mjs
 ~~~
 
-The test suite compares 500 pairs of small generated tables under both models to independent Cartesian enumeration. Other cases cover multiline input, repeated IDs, corrupted export bytes, output file collisions, private fields, invalid delimiters and source line tracing. A stress fixture of 100,000 identical keys on each side produces ten billion extra pairs. These are generated test inputs, not usage figures.
+The test suite compares 500 ordinary and 300 grouped pairs of small generated tables under both models to independent Cartesian enumeration. Other cases cover multiline input, repeated IDs, corrupted export bytes, output file collisions, private fields, invalid delimiters and source line tracing. A stress fixture of 100,000 identical keys on each side produces ten billion extra pairs. A second fixture splits each side evenly over two groups and counts five billion extra pairs. These figures describe generated tests.
+
+The [optional exercise](../lab/README.md) grades source row pairs against explicit business rules. Its tests include a wrong answer that has the right number of rows. For the 0.2.0 release, all 83 Node tests passed on both Node versions below, and all 15 exercise tests passed on Python 3.11 and 3.13 with Node available.
 
 A local run on Windows x64 with Node 24.19.0 used two files of 100,000 consecutive 18-digit IDs starting at `123456789012345000`. Each file had exactly one of each ID. The result was 100,000 original pairs. The Excel-style projection produced 100,000,000 pairs and JS Number produced 1,606,218. The benchmark checks both totals independently and verifies 200,002 original text cells including headers. Runtime and memory figures vary by machine.
 

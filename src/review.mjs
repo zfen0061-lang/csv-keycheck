@@ -4,8 +4,8 @@ function reviewFail(code, message) {
   throw Object.assign(new Error(message), { name: 'ReviewError', code });
 }
 
-function reviewCheckLimit(rows) {
-  if (rows * 6 > 400000) {
+function reviewCheckLimit(rows, width) {
+  if (rows * width > 400000) {
     reviewFail('TOO_MANY_CELLS', 'The review exceeds 400,000 cells including its header.');
   }
 }
@@ -13,7 +13,9 @@ function reviewCheckLimit(rows) {
 /** Return one text-only worksheet, ordered by input file and original record. */
 export function reviewSheets(files, report, lang = 'en') {
   const { summary, groups } = report;
-  if (files.length !== summary.files || ![1, 2].includes(files.length)) {
+  const scoped = summary.scoped === true;
+  if (files.length !== summary.files || ![1, 2].includes(files.length) ||
+      files.some(f => (f.scope != null) !== scoped || (scoped && f.scope === f.key))) {
     reviewFail('BAD_SOURCE', 'Use the same files that produced the audit.');
   }
   const zh = lang === 'zh';
@@ -21,15 +23,20 @@ export function reviewSheets(files, report, lang = 'en') {
   const header = zh
     ? ['文件', '起始行号', '原始编号', '转换值（' + model + '）', '原因', '额外匹配行数']
     : ['File', 'Source line', 'Original ID', 'Projected ID (' + model + ')', 'Reason', 'Extra matches'];
+  if (scoped) header.push(zh ? '分组' : 'Group');
   const pair = files.length === 2;
   const blank = ['', zh ? '空编号' : 'Blank ID', pair ? '0' : ''];
+  const blankGroup = ['', zh ? '空分组' : 'Blank group', pair ? '0' : ''];
+  // Never concatenate group and ID. Either may contain the same punctuation,
+  // whitespace or even a newline, and IDs can repeat across unrelated groups.
   const lookup = files.map(() => new Map());
 
   // Count flagged occurrences before expanding repeats into rows. A group can
   // imply billions of pairs, but only two per-ID count differences are needed.
-  let size = 1 + summary.blankRows;
-  reviewCheckLimit(size);
+  let size = 1 + summary.blankRows + (scoped ? summary.blankScopeRows : 0);
+  reviewCheckLimit(size, header.length);
   for (const group of groups) {
+    const scope = scoped ? group.scope : null;
     for (const member of group.members) {
       for (let side = 0; side < files.length; side++) {
         const count = side ? member.b : member.a;
@@ -43,9 +50,14 @@ export function reviewSheets(files, report, lang = 'en') {
         }
         if (!reasons.length) continue;
         size += count;
-        reviewCheckLimit(size);
+        reviewCheckLimit(size, header.length);
         const extra = side ? group.a - member.a : group.b - member.b;
-        lookup[side].set(member.raw, [group.value, reasons.join(zh ? '、' : ' + '), pair ? String(extra) : '']);
+        let byID = lookup[side].get(scope);
+        if (!byID) {
+          byID = new Map();
+          lookup[side].set(scope, byID);
+        }
+        byID.set(member.raw, [group.value, reasons.join(zh ? '、' : ' + '), pair ? String(extra) : '']);
       }
     }
   }
@@ -54,9 +66,12 @@ export function reviewSheets(files, report, lang = 'en') {
   for (const [side, file] of files.entries()) {
     for (let i = Number(file.hasHeader); i < file.rows.length; i++) {
       const raw = file.rows[i][file.key];
-      const detail = raw === '' ? blank : lookup[side].get(raw);
+      const scope = scoped ? file.rows[i][file.scope] : null;
+      const detail = raw === '' ? blank : scope === '' ? blankGroup : lookup[side].get(scope)?.get(raw);
       if (!detail) continue;
-      rows.push([side ? 'B' : 'A', String(file.lines[i]), raw, ...detail]);
+      const row = [side ? 'B' : 'A', String(file.lines[i]), raw, ...detail];
+      if (scoped) row.push(scope);
+      rows.push(row);
     }
   }
   return [{ name: 'Review', rows, hasHeader: true }];

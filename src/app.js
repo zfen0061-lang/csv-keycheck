@@ -1,7 +1,9 @@
 const $ = id => document.getElementById(id);
 const param = new URLSearchParams(location.search);
 let zh = param.get('lang') === 'zh' || (param.get('lang') !== 'en' && navigator.language.toLowerCase().startsWith('zh'));
-const t = (key,...args) => (words[key] ?? words.failure)[+zh].replace(/\{(\d+)\}/g,(_,i)=>String(args[i]));
+// In English a count may insert a plural suffix, e.g. "1 row" vs "2 rows".
+const t = (key,...args) => (words[key] ?? words.failure)[+zh].replace(
+  /\{(\d+)(?::(s|es))?\}/g, (_,i,suffix)=>suffix?(String(args[i])==='1'?'':suffix):String(args[i]));
 const n = num => num.toLocaleString(zh?'zh-CN':'en-US');
 const el = (tag, cls='', text) => {
   const x = document.createElement(tag);
@@ -100,6 +102,12 @@ const state={report:null, inputs:[], demo:true, model:param.get('model')==='js'?
 const demoFiles = () => Object.entries(sampleData).map(([name,text])=>({
   name:name+'.csv',text,key:0,header:true,delimiter:',',encoding:'auto'
 }));
+function storeFiles() {
+  return demoFiles().map((file,i)=>({
+    ...file, scope:1, name:'store-'+file.name,
+    text:storeData[i]
+  }));
+}
 function renderLanguage() {
   document.documentElement.lang=zh?'zh-CN':'en';
   document.title='CSV KeyCheck · '+t('title');
@@ -140,7 +148,7 @@ async function analyze(inputs, demo, model=state.model, changeOnly=false) {
     $('live').textContent=$('headline').textContent+' · '+$('totals').textContent;
   } finally { setBusy(false); }
 }
-function newDemo(single=false) {
+function newDemo(single=false,stores=false) {
   if (state.busy) return;
   clearTimeout(searchTimer);
   if (state.report) {
@@ -151,25 +159,32 @@ function newDemo(single=false) {
     $('search').value='';
     startWorker();
   }
-  analyze(demoFiles().slice(0,single?1:2),true).catch(fail);
+  analyze(stores?storeFiles():demoFiles().slice(0,single?1:2),true).catch(fail);
 }
 function renderInputs() {
-  $('origin').textContent=t(state.demo?'demo':'custom');
-  $('clear').hidden=state.demo;
+  const grouped=!!state.report.summary.scoped;
+  $('origin').textContent=t(!state.demo?'custom':grouped?'groupDemo':'demo');
+  $('clear').hidden=state.demo&&!grouped;
+  $('search').placeholder=t(grouped?'searchGroup':'search');
+  label($('search'),$('search').placeholder);
   const s=$('sources'); s.replaceChildren();
   for (const [side,file] of state.report.files.entries()) {
     if (side) s.append(el('span','plus','+'));
     const name=state.demo?t(side?'shipments':'orders'):state.inputs[side].name || t('pasted',side?'B':'A');
-    const col=safeView(file.headers[file.key]);
+    const col=safeView(file.headers[file.key])+(grouped?' · '+t('groupName')+' '+safeView(file.headers[file.scope]):'');
     const x=el('span','source');
     x.append(el('b','',safeView(name)),el('small','',n(file.total)));
     x.title=clip(safeView(name))+' · '+col+' · '+t('rows',n(file.total));
     s.append(x);
   }
-  if (!state.demo) {
+  if (!state.demo || grouped) {
     const ids=state.report.files.map(f=>clip(safeView(f.headers[f.key]),35));
     const desc=el('span','column-names',ids.join(' ⇄ '));
     s.append(desc);
+    if (grouped) {
+      const columns=state.report.files.map(f=>clip(safeView(f.headers[f.scope]),24));
+      s.append(el('span','scope-label',t('groupName')+' · '+columns.join(' ⇄ ')));
+    }
   }
   press($('excel'),state.model==='excel');press($('js'),state.model==='js');
 }
@@ -181,17 +196,18 @@ function renderImpact() {
   $('big').textContent=diff?(pair?'+':'−')+n(diff):'0';
   $('big').classList.toggle('wide',diff>=1000);
   $('big').classList.toggle('good',!diff);
-  $('headline').textContent=t(pair?(diff?'more':'noExtra'):(diff?'fewer':'noLost'));
-  $('totals').textContent=t(pair?'sPairs':'sIDs',n(from),n(to));
+  $('headline').textContent=t(pair?(diff?'more':'noExtra'):(diff?'fewer':'noLost'),diff);
+  $('totals').textContent=t(pair?'sPairs':s.scoped?'scopedSummary':'sIDs',n(from),n(to));
   $('before').textContent=n(from); $('after').textContent=n(to);
   $('afterLabel').textContent=t(state.model==='excel'?'afterExcel':'afterJS');
   const pct=v=>(100*v/Math.max(1,from,to))+'%';
   $('original').style.width=pct(from);
   $('afterBase').style.width=pct(Math.min(from,to));
   $('delta').style.width=pct(Math.max(0,to-from));
-  $('reduced').textContent=pair?t('reduced',n(s.distinct),n(s.projectedDistinct)):t('rows',n(s.rows));
+  $('reduced').textContent=pair?t(s.scoped?'scopedSummary':'reduced',n(s.distinct),n(s.projectedDistinct)):t('rows',n(s.rows));
   const messages=[];
   if (s.blankRows) messages.push(t('blankNote',n(s.blankRows)));
+  if (s.blankScopeRows) messages.push(t('blankScopeNote',n(s.blankScopeRows)));
   if (s.unsupportedRows) messages.push(t('manualNote',n(s.unsupportedRows)));
   if (s.collisionGroups && pair && !s.extraPairs) messages.push(t('nocross'));
   if (!s.collisionGroups && s.changedRows) messages.push(t('changedOnly',n(s.changedRows)));
@@ -242,8 +258,11 @@ async function renderProof() {
   $('exPage').textContent=n(state.example+1)+' / '+n(count);
   $('exPrev').disabled=state.example===0;$('exNext').disabled=state.example+1>=count;
   $('exampleTitle').textContent=t(g?.extra?'cross':g?.collision?'merged':g?.changed?'changedOne':g?.duplicates?'duplicateOne':'literalOne');
+  $('exampleScope').hidden=g?.scope==null;
+  $('exampleScope').replaceChildren();
+  if (g?.scope!=null) $('exampleScope').append(t('groupName')+' · ',codeBox(g.scope));
   if (!g) {
-    target.textContent=t('empty');$('exNote').textContent='';return;
+    target.textContent=t(state.report.summary.scoped?'emptyScope':'empty');$('exNote').textContent='';return;
   }
   const values=el('div','group-inputs');
   for (const [i,m] of g.example.entries()) {
@@ -256,7 +275,7 @@ async function renderProof() {
   const output=el('div','output-box'+(g.collision?'':' plain'));
   output.append(el('span','',t(g.collision?'same':'result')),codeBox(clip(g.value,40)));
   target.append(values,connector(g.example.length>1),output);
-  $('exNote').textContent=g.example.some(m=>m.raw.length>40)||g.value.length>40?t('clipped'):t(reason(g));
+  $('exNote').textContent=g.scopeClipped||g.example.some(m=>m.raw.length>40)||g.value.length>40?t('clipped'):t(reason(g));
 }
 function renderTabs() {
   const tabs=$('tabs');tabs.replaceChildren();
@@ -293,7 +312,15 @@ async function renderList() {
     for (const m of g.members) keys.append(highlight(clip(m.raw,60),g.value));
     if (g.total>g.members.length) keys.append(el('small','',t('added',n(g.total-g.members.length))));
     const metric=(letter,num)=>el('span','metric',letter+' · '+t('rows',n(num)));
-    row.append(dest,keys,metric('A',g.a));
+    if (g.scope!=null) {
+      const cell=el('span','stack grouped-output');
+      cell.dataset.label=t('output');
+      const by=el('small','scope-key',t('groupName')+' · ');
+      by.append(codeBox(clip(g.scope,60)));
+      cell.append(by,dest);
+      row.append(cell);
+    } else row.append(dest);
+    row.append(keys,metric('A',g.a));
     if (pair) row.append(metric('B',g.b));
     const diff=pair?g.extra:g.total-1;
     const badge=el('span','pill'+(diff?'':' neutral'),(diff?(pair?'+':'−'):'')+n(diff));

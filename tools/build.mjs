@@ -13,9 +13,11 @@ const combine = name => read('src/'+name+'.mjs')
 const worker = "'use strict'\n" + modules.map(combine).join('\n');
 if (/^(import|export)\b/m.test(worker)) throw Error('Unexpected module syntax in worker');
 const data = Object.fromEntries(['orders','shipments'].map(n=>[n,read('samples/'+n+'.csv')]));
+const stores = Object.keys(data).map(n=>read('samples/store-'+n+'.csv'));
 const literal = x => JSON.stringify(x).replaceAll('<','\\u003c');
 const js = "\n(()=>{\n'use strict';\nconst workerSource="+literal(worker)
   +";\nconst sampleData="+literal(data)+";\n"
+  +"const storeData="+literal(stores)+";\n"
   +['labels','app','dialogs','start'].map(name=>read('src/'+name+'.js')).join('\n')+"\n})();\n";
 if (/<\/script/i.test(js)) throw Error('Unexpected closing script tag');
 const hash = createHash('sha256').update(js).digest('base64');
