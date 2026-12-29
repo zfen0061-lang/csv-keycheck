@@ -6,7 +6,7 @@
 
 [![订单号 00123 和 123 被转成同一个数字，两张表示例共多出 6 对匹配](docs/demo-zh.png)](https://zfen0061-lang.github.io/csv-keycheck/?lang=zh&demo=join)
 
-**手头没表也能试。** [用两张虚构的社团名单核对签到](https://zfen0061-lang.github.io/csv-keycheck/try/?lang=zh)。试着找出多配的记录和原表中已有的重复编号，再展开答案。
+**手头没表也能试。** [两份结果都是 6 对，哪份可信？](https://zfen0061-lang.github.io/csv-keycheck/six/?lang=zh) 选一次就能看到多配和漏配的具体行。也可以[拿两份虚构的社团名单核对签到](https://zfen0061-lang.github.io/csv-keycheck/try/?lang=zh)。
 
 ## 从一条错配的发货记录开始
 
@@ -25,6 +25,10 @@
 在[桌面 Excel 实测](docs/verification.md#optional-compatibility-checks)中，Excel 16.0 版本 20625 打开这两份 CSV 后得到了 14 对。另一个导出工作簿里的 13 个测试值都按文本保留，包括 `00123` 和 `=1+1`。不同机器的导入设置可能改变结果。
 
 **多配的行也可能是对的。** 在[公开地区代码复验](docs/public-codes.md#中文复验)中，57 个 `STATE` 编号里有 7 个会丢掉前导零，仍然没有两个不同编号合并。把原表与去掉前导零的副本配对，多出的 7 对恰好对应同一地区。
+
+### 怎么验收 AI 写的合表脚本
+
+直接按编号原文合表，可能交出 6 对记录，其中 2 对却配错了。可以把[这道 Python 练习](lab/README.zh-CN.md)交给自己或编程助手，逐对检查答案，比较三种常见做法，再单独回放结果。日常使用网页工具无需安装 Python。
 
 ## 核对自己的数据
 

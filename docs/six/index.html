@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-nVhk6Rk3pcT7xcmKULX9uU2WxaQE6AFADeog8Z0n4So='; style-src 'sha256-yLkyLw02Lb1/w4P3BtY3RR7Ebj/aSK/Rg5T+m2rAr64='; img-src data:; connect-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'">
+<title>都是 6 对，哪份合表结果可信？ · CSV KeyCheck</title>
+<meta name="description" content="一次 AI 合表验收小练习。面对相同的匹配总数，按订单号与地区代码的规则选一份结果，逐行核对。无需上传文件。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='9' fill='%23096855'/%3E%3Cpath d='M8 10h12M8 17h9M8 24h5m4 0 4 4 8-11' stroke='white' stroke-width='3' stroke-linecap='round' fill='none'/%3E%3C/svg%3E">
+<style>
+:root{--paper:#f5f8f6;--ink:#142c29;--muted:#506962;--line:#d8e5df;--green:#096855;--mint:#e5f3ed;--rust:#a14217;--peach:#fff0e6;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;font:15px/1.6 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--paper)}
+*{box-sizing:border-box}
+body,h1,h2,h3,p,ol,ul{margin:0}
+button,summary,a{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+a{text-decoration:none;color:var(--green)}
+a:hover{text-decoration:underline;text-underline-offset:4px}
+button{font:inherit;color:inherit}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #188975;outline-offset:3px}
+[hidden]{display:none!important}
+.wrap{width:min(1100px,93%);margin-inline:auto}
+.link,.brand,.top,nav,.row,.label,.ending,footer,.head,summary,.score,.pairs li,.status,.intro,.rules li,.badge,button{display:flex;align-items:center;gap:9px}
+.top,.row,.ending,footer,.head,summary,.intro{justify-content:space-between}
+.icon{width:18px;height:18px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
+header{background:white;border-bottom:1px solid var(--line)}
+.top{min-height:66px}
+.brand{font-weight:750;font-size:21px;letter-spacing:-.7px;color:var(--ink);white-space:nowrap}
+.brand svg{width:34px;height:34px}
+.brand:hover,nav a:hover,.next:hover{text-decoration:none}
+nav{gap:3px;padding:3px;border:1px solid var(--line);background:var(--paper);border-radius:10px}
+nav a{min-width:49px;line-height:32px;text-align:center;font-size:13px;font-weight:650;color:var(--muted);border-radius:7px}
+nav a[aria-current]{background:#fff;box-shadow:0 1px 4px #142c2926;color:var(--green)}
+nav a:hover{color:var(--green)}
+.intro{padding:30px 0 21px}
+.kicker{font-size:13px;color:var(--green);font-weight:700;margin-bottom:6px;letter-spacing:.045em}
+h1{font-size:clamp(27px,3.3vw,37px);line-height:1.22;letter-spacing:-.036em;text-wrap:balance}
+.prompt{margin-top:10px;color:var(--muted);text-wrap:pretty}
+.badge{border:1px solid var(--line);background:white;font-size:13px;color:var(--muted);padding:6px 12px;border-radius:99px;flex:none}
+.badge .icon{color:var(--green);width:16px;height:16px}
+.rules,.board,.cards,.diagnosis{display:grid;gap:16px}
+.rules{list-style:none;padding:17px 21px;grid-template-columns:1.17fr .96fr 1fr;border:1px solid #d9eade;background:#e7f3ec;border-radius:16px}
+.rules li{align-items:flex-start;gap:11px}
+.rules strong{display:block;font-size:15px;line-height:23px}
+.rules p{margin-top:3px;font-size:14px;line-height:1.55;color:#37594f;text-wrap:pretty}
+.rules .icon{width:22px;height:22px;color:var(--green)}
+.board{grid-template-columns:1.14fr 1fr;gap:25px;align-items:start}
+h2{font-size:19px;letter-spacing:-.022em;line-height:1.4}
+.board h2{margin:23px 0 12px}
+.cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.card,details{border:1px solid var(--line);background:white;border-radius:16px;box-shadow:0 1px 3px #152c2708;overflow:hidden}
+.card{min-width:0}
+.label,.head{min-height:53px;padding:12px 15px}
+h3{font-size:16px;line-height:1.4;letter-spacing:-.015em}
+.letter{display:grid;place-items:center;width:28px;height:28px;color:#075840;background:#d9f3e7;border-radius:8px;font:bold 16px var(--mono)}
+.letter.b{color:#244f99;background:#e3edff}
+table{border-spacing:0;text-align:left;width:100%;font:14px/1.3 var(--mono);font-variant-numeric:tabular-nums}
+th,td{padding:0 13px;height:42px}
+thead th{background:#f0f6f3;font-size:13px;font-weight:550;color:#45615a;height:35px}
+tbody th,td{border-top:1px solid #e7ede9}
+tbody th{font-weight:650;color:#31534b}
+td:last-child{font-weight:650}
+td:nth-child(2){color:#435950;font-size:13px}
+.count{font-size:13px;color:var(--muted);white-space:nowrap}
+.pairs{list-style:none;padding:0 12px}
+.pairs li{position:relative;justify-content:center;gap:13px;height:36px;font:600 15px/1.3 var(--mono);border-top:1px solid #e5eee8}
+.pairs .icon{color:#74928a;width:17px}
+.pairs li.changed{background:var(--peach);color:var(--rust);border-color:transparent;border-radius:7px}
+.valid .pairs li.changed{background:var(--mint);color:var(--green)}
+.changed .icon{color:currentColor}
+.mark{font:bold 17px/1.1 var(--mono);position:absolute;right:9px}
+button,.next{justify-content:center;min-height:44px;border:1px solid var(--green);border-radius:10px;color:white;background:var(--green);font-size:14px;font-weight:650;line-height:1.35;padding:10px 14px}
+button:hover,.next:hover{background:#075544}
+.choose,.status{width:calc(100% - 24px);margin:13px auto 15px}
+.status{font-size:13px;line-height:1.4;font-weight:690;min-height:44px;justify-content:center;text-align:center;flex-direction:column;gap:1px;color:var(--rust)}
+.valid .status{color:var(--green)}
+.status small{font-size:12px;color:var(--muted);font-weight:500}
+.reviewed.selected{border-color:#92afa4;box-shadow:0 0 0 1px #92afa4}
+.reviewed.valid .head{color:var(--green)}
+.reviewed:not(.valid) .head{color:var(--rust)}
+details{margin-top:18px;scroll-margin:18px}
+summary{padding:16px 22px;color:var(--green);font-weight:670}
+.report{padding:20px 22px}
+.report .row{gap:16px}
+.report h2{font-size:21px}
+.report h2:focus{outline:none}
+.report #outcome[data-correct="false"]{color:var(--rust)}
+.report #outcome[data-correct="true"]{color:var(--green)}
+#retry{display:inline-flex;background:white;color:var(--green);flex:none;border-color:#b4cfc4}
+#retry:hover{background:var(--mint)}
+.report p{font-size:14px;line-height:1.7;color:#39554f}
+.report .explanation{font-size:15px;margin:6px 0 16px}
+.diagnosis{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.diagnosis article{padding:15px 17px;border-radius:12px;background:var(--mint)}
+.diagnosis article:first-child{background:var(--peach)}
+.diagnosis article:first-child h3{color:var(--rust)}
+.diagnosis h3{font-size:15px;color:var(--green)}
+.diagnosis p{margin-top:6px;color:var(--ink)}
+code{font:600 .97em/1.4 var(--mono);white-space:nowrap}
+.report .common{margin-top:14px}
+.ending{gap:16px;padding:24px 0}
+.ending h2{font-size:16px}
+.ending p{font-size:14px;color:var(--muted);margin-top:3px}
+.link{font-size:14px;font-weight:650;min-height:44px;gap:6px}
+.next{flex:none;padding-inline:18px;background:white;color:var(--green);border-color:#abc8bb}
+.next:hover{background:var(--mint)}
+footer{border-top:1px solid var(--line);padding:13px 0 22px;gap:8px 18px;flex-wrap:wrap}
+footer p{font-size:13px;color:var(--muted);margin-right:auto}
+footer .link{font-size:13px}
+@media(max-width:1030px){
+ .board{gap:16px}
+ .cards{gap:10px}
+ th,td{padding-inline:9px}
+ .rules{gap:12px;padding:15px}
+ .pairs li{gap:10px}
+ .label,.head{padding-inline:12px}
+}
+@media(max-width:880px){
+ .wrap{width:min(700px,93%)}
+ .board{grid-template-columns:minmax(0,1fr);gap:0}
+ .badge{display:none}
+ .rules{grid-template-columns:1fr;gap:9px}
+ .rules li{align-items:baseline}
+ .rules .icon{display:none}
+ .rules li>div{display:flex;align-items:baseline;gap:10px}
+ .rules strong{flex:none}
+ .rules p{margin:0}
+ th,td{height:34px}
+ .board h2{margin:18px 0 10px}
+ .intro{padding:22px 0 18px}
+ .pairs li{height:33px}
+ .diagnosis{grid-template-columns:1fr;gap:10px}
+ .report .row{align-items:flex-start}
+ .ending{flex-wrap:wrap;gap:12px}
+}
+@media(max-width:570px){
+ .top{min-height:58px}
+ .brand{font-size:18px;gap:7px}
+ .brand svg{width:29px;height:29px}
+ nav a{min-width:42px}
+ .intro{padding:20px 0 15px}
+ h1{font-size:clamp(23px,6.5vw,30px)}
+ .prompt{font-size:14px;margin-top:8px}
+ .kicker{font-size:12px;margin-bottom:5px}
+ .rules{padding:12px 14px;gap:8px}
+ .rules p{font-size:13px}
+ .rules strong{font-size:13px;line-height:1.5}
+ .rules li>div{gap:8px}
+ .board h2{font-size:17px}
+ .cards{gap:9px}
+ .card{border-radius:13px}
+ .label,.head{min-height:42px;padding:9px;gap:7px}
+ .letter{width:24px;height:24px;font-size:14px}
+ h3{font-size:14px}
+ .count{font-size:12px}
+ table{font-size:13px}
+ thead th,td:nth-child(2){font-size:12px}
+ th,td{height:31px;padding-inline:7px}
+ thead th{height:28px}
+ .pairs{padding-inline:8px}
+ .pairs li{font-size:14px;gap:9px;height:31px}
+ .mark{right:7px}
+ .choose,.status{margin:9px auto 10px;width:calc(100% - 16px)}
+ .report{padding:15px}
+ .report .row{flex-wrap:wrap;gap:10px}
+ .report h2{font-size:18px}
+ .report .explanation{font-size:14px;margin:10px 0 13px}
+ .diagnosis article{padding:12px}
+ .report p,.ending p{font-size:14px}
+ .ending{padding:20px 0}
+ footer{padding-top:15px;gap:2px 15px}
+ footer p{flex-basis:100%}
+}
+@media(max-width:385px){
+ .brand{font-size:16px}
+ nav a{min-width:37px}
+ .rules{padding:11px}
+ .label,.head{padding-inline:7px;gap:5px}
+ h3{font-size:13px}
+ .count{font-size:11px}
+ th,td{padding-inline:5px}
+ table{font-size:12px}
+ thead th,td:nth-child(2){font-size:11px}
+ .pairs li{gap:7px}
+ .mark{right:4px}
+ .choose{font-size:13px;padding-inline:8px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap top">
+    <a class="brand" data-app href="https://zfen0061-lang.github.io/csv-keycheck/?lang=zh">
+      <svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#096855"/><path d="M8.5 10.5h15m-15 7h10m-10 7h5" stroke="white" stroke-width="2.9" stroke-linecap="round"/><path d="m18 24 3.5 3.4 7-10" fill="none" stroke="#b7ee74" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      CSV KeyCheck
+    </a>
+    <nav aria-label="语言 / Language">
+      <a lang="en" href="?lang=en">EN</a>
+      <a lang="zh-CN" href="?lang=zh" aria-current="page">中文</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+  <div class="intro">
+    <div>
+      <p class="kicker" data-en="REVIEW AN AI JOIN · QUICK QUIZ">AI 合表验收 · 互动题</p>
+      <h1 data-en="Six pairs each. Which join can you trust?">都是 6 对，哪份合表结果可信？</h1>
+      <p class="prompt" data-en="Two candidate results use the same source tables. Read the rules, check the row IDs and choose the result you would accept.">同样的两张表，得到两份候选结果。请按下面的规则核对行号，选出你会采用的一份。</p>
+    </div>
+    <span class="badge"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg><span data-en="Offline · no uploads">本地练习 · 无需上传</span></span>
+  </div>
+  <ul class="rules">
+    <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 14h6v6h-6zM15 5h4v4m-4 0 4-4M9 15v4H5"/></svg><div><strong data-en="Same kind">同类匹配</strong><p data-en="Match only within a kind. Keep each repeated row.">只配相同的 kind，重复行逐条保留。</p></div></li>
+    <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M6 15l5-11h2l5 11M8 11h8"/></svg><div><strong>ORDER</strong><p data-en="Compare order IDs as exact text.">订单编号按原文匹配。</p></div></li>
+    <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0"/></svg><div><strong>STATE</strong><p data-en="Strip leading zeros from region codes before matching.">地区代码先去掉前导零，再匹配。</p></div></li>
+  </ul>
+  <div class="board">
+    <section aria-labelledby="inputs">
+      <h2 id="inputs" data-en="Source rows">原始记录</h2>
+      <div class="cards">
+        <article class="card">
+          <h3 class="label" id="left-title"><span class="letter a">A</span><span data-en="Left table">左表</span></h3>
+          <table id="left" aria-labelledby="left-title">
+            <thead><tr><th scope="col">row</th><th scope="col">kind</th><th scope="col">key</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">A1</th><td>ORDER</td><td>01</td></tr>
+              <tr><th scope="row">A2</th><td>ORDER</td><td>1</td></tr>
+              <tr><th scope="row">A3</th><td>STATE</td><td>01</td></tr>
+              <tr><th scope="row">A4</th><td>STATE</td><td>02</td></tr>
+              <tr><th scope="row">A5</th><td>ORDER</td><td>X-07</td></tr>
+              <tr><th scope="row">A6</th><td>ORDER</td><td>X-07</td></tr>
+            </tbody>
+          </table>
+        </article>
+        <article class="card">
+          <h3 class="label" id="right-title"><span class="letter b">B</span><span data-en="Right table">右表</span></h3>
+          <table id="right" aria-labelledby="right-title">
+            <thead><tr><th scope="col">row</th><th scope="col">kind</th><th scope="col">key</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">B1</th><td>ORDER</td><td>1</td></tr>
+              <tr><th scope="row">B2</th><td>ORDER</td><td>01</td></tr>
+              <tr><th scope="row">B3</th><td>STATE</td><td>1</td></tr>
+              <tr><th scope="row">B4</th><td>STATE</td><td>2</td></tr>
+              <tr><th scope="row">B5</th><td>ORDER</td><td>X-07</td></tr>
+            </tbody>
+          </table>
+        </article>
+      </div>
+    </section>
+    <section id="choices" aria-labelledby="candidates">
+      <h2 id="candidates" data-en="Candidate row pairs">候选结果 · 按行号配对</h2>
+      <div class="cards">
+        <article class="card candidate" id="candidate-1" aria-labelledby="title-1">
+          <div class="head"><h3 id="title-1" data-en="Result 1">结果 1</h3><span class="count" data-en="6 pairs">6 对</span></div>
+          <ol class="pairs" aria-labelledby="title-1">
+            <li data-pair="A1-B2"><span>A1</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg><span>B2</span></li>
+            <li data-pair="A2-B1"><span>A2</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg><span>B1</span></li>
+            <li data-pair="A2-B3"><span>A2</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg><span>B3</span></li>
+            <li data-pair="A3-B2"><span>A3</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg><span>B2</span></li>
+            <li data-pair="A5-B5"><span>A5</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg><span>B5</span></li>
+            <li data-pair="A6-B5"><span>A6</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg><span>B5</span></li>
+          </ol>
+          <button type="button" class="choose" data-choice="1" aria-controls="solution" data-en="Choose result 1" hidden>选择结果 1</button>
+          <div class="status" hidden></div>
+        </article>
+        <article class="card candidate" id="candidate-2" aria-labelledby="title-2">
+          <div class="head"><h3 id="title-2" data-en="Result 2">结果 2</h3><span class="count" data-en="6 pairs">6 对</span></div>
+          <ol class="pairs" aria-labelledby="title-2">
+            <li data-pair="A1-B2"><span>A1</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg><span>B2</span></li>
+            <li data-pair="A2-B1"><span>A2</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg><span>B1</span></li>
+            <li data-pair="A3-B3"><span>A3</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg><span>B3</span></li>
+            <li data-pair="A4-B4"><span>A4</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg><span>B4</span></li>
+            <li data-pair="A5-B5"><span>A5</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg><span>B5</span></li>
+            <li data-pair="A6-B5"><span>A6</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg><span>B5</span></li>
+          </ol>
+          <button type="button" class="choose" data-choice="2" aria-controls="solution" data-en="Choose result 2" hidden>选择结果 2</button>
+          <div class="status" hidden></div>
+        </article>
+      </div>
+    </section>
+  </div>
+  <details id="solution">
+    <summary>展开答案与逐行解释</summary>
+    <div class="report">
+      <div class="row">
+        <h2 id="outcome" tabindex="-1">结果 2 符合规则。</h2>
+        <button type="button" id="retry" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 7"/></svg><span data-en="Try again">重新作答</span></button>
+      </div>
+      <p class="explanation" data-en="Only 4 pairs are common to both results. Result 1 matches raw keys across kinds. It adds 2 wrong pairs and misses 2 valid ones, so the total stays at 6.">两份结果只有 4 对相同。结果 1 只按 key 原文合表，忽略了类别。它多配 2 对，又漏配 2 对，总数碰巧仍是 6 对。</p>
+      <div class="diagnosis">
+        <article>
+          <h3 data-en="× Two wrong pairs in result 1">× 结果 1 多配的两对</h3>
+          <p><code>A2 → B3</code> <span data-en="Both keys are 1, but A2 is an order and B3 is a region.">两边都是 1，但 A2 是订单，B3 是地区。</span></p>
+          <p><code>A3 → B2</code> <span data-en="Both keys are 01. A3 is a region and B2 is an order.">两边都是 01，但 A3 是地区，B2 是订单。</span></p>
+        </article>
+        <article>
+          <h3 data-en="+ Two missing pairs restored in result 2">+ 结果 2 补回的两对</h3>
+          <p><code>A3 → B3</code> <span data-en="These are both region codes. After stripping the leading zero, 01 matches 1.">两行都是地区代码，01 去掉前导零后与 1 匹配。</span></p>
+          <p><code>A4 → B4</code> <span data-en="The same rule matches region code 02 to 2.">同样按地区规则，02 可以配到 2。</span></p>
+        </article>
+      </div>
+      <p class="common" data-en="The four shared pairs are valid. A1 → B2 and A2 → B1 preserve the exact order IDs 01 and 1. A5 and A6 both match B5. Each X-07 row counts separately.">另外四对都成立。A1 → B2、A2 → B1 保留了订单号 01 和 1 的区别。A5 和 A6 虽然都是 X-07，也要各自配到 B5。</p>
+      <p class="common" data-en="When reviewing a join, keep the row IDs. Check which pairs were added or lost against the business rules, even when the totals match.">下次验收 AI 合表时，保留两边的行号。即使总数一致，也要按业务规则核对具体增加和遗漏的行对。</p>
+    </div>
+  </details>
+  <div class="ending">
+    <div>
+      <h2 data-en="Try a join yourself">换两张表，自己试一次</h2>
+      <p data-en="Use the fictional club lists to see what happens when IDs become numbers.">用两张虚构的社团名单，看看编号转成数字后，哪些记录会被配到一起。</p>
+    </div>
+    <a class="next link" data-app href="https://zfen0061-lang.github.io/csv-keycheck/try/?lang=zh"><span data-en="Open the club exercise">打开社团签到练习</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+  </div>
+</main>
+<footer class="wrap">
+  <p data-en="Feedback is public. Use fictional data only.">反馈公开可见，请只用虚构数据。</p>
+  <a class="link" href="https://github.com/zfen0061-lang/csv-keycheck/issues/new?template=feedback.md" target="_blank" rel="noopener noreferrer"><span data-en="Give feedback">反馈问题</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+  <a class="link" href="https://github.com/zfen0061-lang/csv-keycheck/tree/main/lab" target="_blank" rel="noopener noreferrer"><span data-en="Source on GitHub">查看实验源码</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+</footer>
+<script>
+'use strict';
+const en = new URLSearchParams(location.search).get('lang') === 'en';
+const text = (zh,english) => en ? english : zh;
+if (en) {
+  document.documentElement.lang = 'en';
+  document.title = 'Six pairs each. Which join can you trust? · CSV KeyCheck';
+  document.querySelector('meta[name="description"]').content = 'Review two candidate joins using order and region IDs. Compare row pairs and check your answer offline.';
+  for (const node of document.querySelectorAll('[data-en]')) node.textContent = node.dataset.en;
+  document.querySelector('nav [aria-current]').removeAttribute('aria-current');
+  document.querySelector('nav [lang="en"]').setAttribute('aria-current','page');
+  for (const link of document.querySelectorAll('[data-app]')) {
+    const url = new URL(link.href);
+    url.searchParams.set('lang','en');
+    link.href = url.href;
+  }
+}
+const readRows = id => [...document.querySelectorAll('#'+id+' tbody tr')].map(tr => {
+  const [row,kind,key] = [...tr.cells].map(cell => cell.textContent);
+  return {row, kind, key: kind === 'STATE' ? key.replace(/^0+(?=\d)/,'') : key};
+});
+const validPairs = new Set();
+const right = readRows('right');
+for (const a of readRows('left')) {
+  for (const b of right) {
+    if (a.kind === b.kind && a.key === b.key) validPairs.add(a.row+'-'+b.row);
+  }
+}
+const candidates = [...document.querySelectorAll('.candidate')].map(card => {
+  const pairs = [...card.querySelectorAll('[data-pair]')];
+  const ids = new Set(pairs.map(item => item.dataset.pair));
+  const valid = ids.size === pairs.length && ids.size === validPairs.size &&
+    pairs.every(item => validPairs.has(item.dataset.pair));
+  return {card, pairs, ids, valid, button:card.querySelector('button'), status:card.querySelector('.status')};
+});
+const choices = document.querySelector('#choices');
+const solution = document.querySelector('#solution');
+const outcome = document.querySelector('#outcome');
+const retry = document.querySelector('#retry');
+solution.querySelector('summary').hidden = true;
+retry.hidden = false;
+function reset() {
+  solution.hidden = true;
+  solution.open = false;
+  for (const {card,pairs,button,status} of candidates) {
+    card.classList.remove('selected','reviewed','valid');
+    for (const pair of pairs) {
+      pair.classList.remove('changed');
+      pair.querySelector('.mark')?.remove();
+    }
+    status.hidden = true;
+    status.replaceChildren();
+    button.hidden = false;
+  }
+}
+function grade(chosen) {
+  for (const option of candidates) {
+    const {card,pairs,button,status,valid} = option;
+    button.hidden = true;
+    card.classList.add('reviewed');
+    card.classList.toggle('selected', option === chosen);
+    card.classList.toggle('valid', valid);
+    for (const item of pairs) {
+      const key = item.dataset.pair;
+      if (candidates.every(candidate => candidate.ids.has(key))) continue;
+      const restored = validPairs.has(key);
+      const mark = document.createElement('span');
+      mark.className = 'mark';
+      mark.setAttribute('role','img');
+      mark.setAttribute('aria-label',restored ? text('补回的匹配','Restored match') : text('错配','Wrong match'));
+      mark.textContent = restored ? '+' : '×';
+      item.classList.add('changed');
+      item.append(mark);
+    }
+    status.textContent = valid ? text('符合规则','Fits the rules') : text('不符合规则','Breaks the rules');
+    if (option === chosen) {
+      const note = document.createElement('small');
+      note.textContent = text('你的选择','Your choice');
+      status.append(note);
+    }
+    status.hidden = false;
+  }
+  outcome.dataset.correct = String(chosen.valid);
+  outcome.textContent = chosen.valid
+    ? text('选对了！结果 2 符合规则。','Correct! Result 2 follows the rules.')
+    : text('结果 1 有错配，结果 2 才符合规则。','Result 1 has wrong matches. Result 2 follows the rules.');
+  solution.hidden = false;
+  solution.open = true;
+  outcome.focus({preventScroll:true});
+  if (solution.getBoundingClientRect().bottom > innerHeight) {
+    choices.scrollIntoView({block:'start'});
+  }
+}
+for (const option of candidates) option.button.addEventListener('click', () => grade(option));
+retry.addEventListener('click', () => {
+  reset();
+  candidates[0].button.focus({preventScroll:true});
+  document.querySelector('.rules').scrollIntoView({block:'start'});
+});
+reset();
+</script>
+</body>
+</html>
