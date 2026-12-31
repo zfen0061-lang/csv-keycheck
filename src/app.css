@@ -70,6 +70,9 @@ h1{font-size:clamp(27px,2.6vw,35px);line-height:1.2;letter-spacing:-1.3px;font-w
 h2{font-weight:670;line-height:1.3;letter-spacing:-.45px;font-size:19px}
 .hero h2{font-size:21px;font-weight:630;letter-spacing:-.35px}
 .hero p{font-size:14px;color:#c3dcd3;margin-top:4px}
+#viewPairs{border:1px solid #ffffff4a;background:#ffffff0e;color:#c4f8dc;padding:3px 10px;font-size:13px;min-height:34px;border-radius:9px;gap:6px}
+#viewPairs:hover,#viewPairs:focus-visible{background:#c3f3db;color:#103c36}
+#viewPairs .ic{width:14px;height:14px}
 .bars{display:grid;gap:10px;padding-top:18px;border-top:1px solid #ffffff26;font-variant-numeric:tabular-nums}
 .barrow{gap:12px}
 .barrow span{min-width:96px;color:#e2f3ec;font-size:13px}
@@ -209,6 +212,21 @@ input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px;margin:0}
 .detail-table th{font-size:13px;color:var(--muted)}
 .detail-table th:first-child{width:48%}
 .detail-table tr:nth-child(even){background:#f8faf9}
+.pair-table.detail-table th:first-child{width:auto}
+.pair-table td{vertical-align:top;font-variant-numeric:tabular-nums}
+.pair-table small{display:block;overflow-wrap:anywhere;color:var(--muted);font-size:12px;margin-bottom:2px}
+.pair-table td:last-child code{color:var(--accent);font-weight:600}
+.pair-controls,.pair-jump{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
+.pair-controls{justify-content:space-between;margin:16px 0 4px;color:var(--muted)}
+.pair-jump input{padding:5px 4px;width:11ch;background:white;border:1px solid #bdd0c8;border-radius:7px;text-align:center}
+.pair-jump button{min-height:34px;padding:0 9px;border-radius:7px;color:var(--accent)}
+.pair-jump .icon{padding:0}
+@media(max-width:500px){
+ .pair-table.detail-table th,.pair-table.detail-table td{padding:8px 4px;overflow-wrap:anywhere}
+ .pair-jump{gap:5px}
+ .pair-jump button{padding:0 6px}
+ .pair-jump input{width:10ch}
+}
 #content .pager{justify-content:flex-end;margin-top:8px}
 #content .pager span{margin-right:auto}
 .detail-lead{font-size:15px;overflow-wrap:anywhere;margin-bottom:12px}

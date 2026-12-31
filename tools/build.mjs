@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 const root = fileURLToPath(new URL('..',import.meta.url));
 const read = name => readFileSync(join(root,name), 'utf8').replace(/\r\n/g,'\n');
-const modules = ['csv','audit','workbook','review','session','worker'];
+const modules = ['csv','audit','workbook','review','pairs','session','worker'];
 const combine = name => read('src/'+name+'.mjs')
   .replace(/^import \{[^}\n]+\} from '\.\/[\w.-]+\.mjs';\n/gm,'')
   .replace(/^export (?=function )/gm,'');
@@ -18,7 +18,7 @@ const literal = x => JSON.stringify(x).replaceAll('<','\\u003c');
 const js = "\n(()=>{\n'use strict';\nconst workerSource="+literal(worker)
   +";\nconst sampleData="+literal(data)+";\n"
   +"const storeData="+literal(stores)+";\n"
-  +['labels','app','dialogs','start'].map(name=>read('src/'+name+'.js')).join('\n')+"\n})();\n";
+  +['labels','app','dialogs','pair-dialog','start'].map(name=>read('src/'+name+'.js')).join('\n')+"\n})();\n";
 if (/<\/script/i.test(js)) throw Error('Unexpected closing script tag');
 const hash = createHash('sha256').update(js).digest('base64');
 const html = read('src/app.html')

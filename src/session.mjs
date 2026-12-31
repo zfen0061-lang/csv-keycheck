@@ -1,6 +1,7 @@
 import {parseCSV, decodeCSV} from './csv.mjs';
 import {audit} from './audit.mjs';
 import {reviewSheets} from './review.mjs';
+import {indexExtraPairs} from './pairs.mjs';
 import {writeWorkbook, verifyWorkbook} from './workbook.mjs';
 
 function sessionFail(code) {
@@ -65,12 +66,13 @@ function filtered(groups) {
 }
 
 export function createSession() {
-  let files = [], report = null, filters = null;
+  let files = [], report = null, filters = null, pairIndex = null;
   function run(nextFiles, model) {
     const result = audit(nextFiles[0], nextFiles[1], model);
     // Commit after success. An invalid draft must never replace a good audit.
     files = nextFiles;
     report = result;
+    pairIndex = null;
     filters = filtered(report.groups);
     const counts = Object.fromEntries(Object.entries(filters).map(([k,v]) => [k,v.length]));
     const active = ['collision','changed','unsupported','duplicate','all'].find(k=>counts[k]) ?? 'all';
@@ -85,6 +87,20 @@ export function createSession() {
     if (!report) sessionFail('NO_DATA');
     const {groups} = report;
     if (type === 'switch') return run(files, data.model);
+    if (type === 'pairs') {
+      const {page = 0} = data;
+      const size = 20;
+      if (!Number.isSafeInteger(page) || page < 0 || page * size >= report.summary.extraPairs) {
+        sessionFail('BAD_RANGE');
+      }
+      pairIndex ??= indexExtraPairs(files, report);
+      const items = pairIndex.range(page * size, size).map(p => ({
+        lineA:p.lineA, lineB:p.lineB, idA:excerpt(p.idA,330), idB:excerpt(p.idB,330),
+        value:excerpt(p.value,330), ...(p.scope == null ? {} : {scope:excerpt(p.scope,100)}),
+        clipped:p.idA.length > 330 || p.idB.length > 330 || p.value.length > 330 || p.scope?.length > 100,
+      }));
+      return {total:pairIndex.total, size, items};
+    }
     if (type === 'list') {
       const {filter, query='', page=0} = data;
       if (!Object.hasOwn(filters,filter)) sessionFail('BAD_FILTER');

@@ -198,6 +198,7 @@ function renderImpact() {
   $('big').classList.toggle('good',!diff);
   $('headline').textContent=t(pair?(diff?'more':'noExtra'):(diff?'fewer':'noLost'),diff);
   $('totals').textContent=t(pair?'sPairs':s.scoped?'scopedSummary':'sIDs',n(from),n(to));
+  $('viewPairs').hidden=!pair || !diff;
   $('before').textContent=n(from); $('after').textContent=n(to);
   $('afterLabel').textContent=t(state.model==='excel'?'afterExcel':'afterJS');
   const pct=v=>(100*v/Math.max(1,from,to))+'%';

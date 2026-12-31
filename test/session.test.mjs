@@ -7,6 +7,32 @@ const a={text:'code,id\nA,0001\nB,1\nC,1\nD,02\nE, \nF,\nG,2e5',key:1};
 const b={text:'ref\n1\n002\n02\n0001'};
 const demo=model=>({type:'run',data:{files:[a,b],model}});
 
+test('pair pages stay bounded, reset on replacement and retain precise comparisons',()=>{
+  const rpc=createSession();
+  const scope='x'.repeat(400);
+  const files=[
+    {text:'id,store\n' + ('0001,'+scope+'\n').repeat(21)+'9007199254740992,Z',scope:1},
+    {text:'id,store\n1,'+scope+'\n9007199254740993,Z',scope:1},
+  ];
+  rpc({type:'run',data:{files,model:'excel'}});
+  const page=i=>rpc({type:'pairs',data:{page:i}});
+  assert.equal(page(0).items.length,20);
+  assert.equal(page(0).total,22);
+  assert.equal(page(0).items[0].clipped,true);
+  assert.ok(page(0).items[0].scope.length<=100);
+  assert.equal(page(1).items[1].lineA,23);
+  assert.equal(page(1).items[1].value,'9007199254740990');
+  assert.throws(()=>page(-1),{code:'BAD_RANGE'});
+  assert.throws(()=>page(2),{code:'BAD_RANGE'});
+  rpc({type:'switch',data:{model:'js'}});
+  assert.equal(page(1).items[1].value,'9007199254740992');
+  rpc(demo('js'));
+  assert.equal(page(0).total,4);
+  assert.equal(page(0).items[0].scope,undefined);
+  rpc({type:'run',data:{files:[a]}});
+  assert.throws(()=>page(0),{code:'BAD_RANGE'});
+});
+
 test('preview, commit, model switch and stale draft isolation',()=>{
   const rpc=createSession();
   assert.throws(()=>rpc({type:'list'}),{code:'NO_DATA'});
