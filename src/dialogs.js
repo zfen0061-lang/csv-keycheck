@@ -373,7 +373,7 @@ function openReport() {
   // Keep an explicit allowlist. Never serialize the inputs, headers, groups, or examples.
   const keys=['files','rows','blankRows','distinct','projectedDistinct','changedRows','unsupportedRows',
     'duplicateRows','collisionGroups','lostKeys','affectedRows','exactPairs','projectedPairs','extraPairs'];
-  const lines=['# CSV KeyCheck 0.2.0','', '- '+t('model')+' · '+(s.model==='js'?'JS Number':'Excel 15')];
+  const lines=['# CSV KeyCheck 0.3.0','', '- '+t('model')+' · '+(s.model==='js'?'JS Number':'Excel 15')];
   if (s.scoped) {
     lines.push('- '+t('scopedReport'),'- '+t('blankScopeRows')+' · '+s.blankScopeRows);
   }

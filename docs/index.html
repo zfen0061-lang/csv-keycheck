@@ -12,7 +12,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="color-scheme" content="light">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-amDGVz/+Yw4LheAzXIUjk23lclHQ88ND5euAHxsZtHk='; worker-src blob:; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-SleA8P/ynjcosW78FTMUdS07g+YACSqR5neyiuA7S6w='; worker-src blob:; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>CSV KeyCheck · Check IDs before joining tables</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='9' fill='%23096855'/%3E%3Cpath d='M8 10h12M8 17h9M8 24h5m4 0 4 4 8-11' stroke='white' stroke-width='3' stroke-linecap='round' fill='none'/%3E%3C/svg%3E">
 <style>*{box-sizing:border-box}
@@ -468,7 +468,7 @@ input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px;margin:0}
   </div>
   <div id="loading" role="status" data-i="loading"></div>
   <footer>
-    <div class="line"><span>CSV KeyCheck · 0.2.0</span><button class="bare" data-help data-i="about"></button></div>
+    <div class="line"><span>CSV KeyCheck · 0.3.0</span><button class="bare" data-help data-i="about"></button></div>
     <div class="line"><a href="https://github.com/zfen0061-lang/csv-keycheck/releases/latest/download/csv-keycheck.html" data-i="offline"></a>
     <a class="feedback" target="_blank" rel="noopener noreferrer" href="https://github.com/zfen0061-lang/csv-keycheck/issues/new?template=feedback.md"><span data-i="feedback"></span><svg class="ic"><use href="#i-external"/></svg></a></div>
   </footer>
@@ -1387,7 +1387,7 @@ function openReport() {
   // Keep an explicit allowlist. Never serialize the inputs, headers, groups, or examples.
   const keys=['files','rows','blankRows','distinct','projectedDistinct','changedRows','unsupportedRows',
     'duplicateRows','collisionGroups','lostKeys','affectedRows','exactPairs','projectedPairs','extraPairs'];
-  const lines=['# CSV KeyCheck 0.2.0','', '- '+t('model')+' · '+(s.model==='js'?'JS Number':'Excel 15')];
+  const lines=['# CSV KeyCheck 0.3.0','', '- '+t('model')+' · '+(s.model==='js'?'JS Number':'Excel 15')];
   if (s.scoped) {
     lines.push('- '+t('scopedReport'),'- '+t('blankScopeRows')+' · '+s.blankScopeRows);
   }

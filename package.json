@@ -1,6 +1,6 @@
 {
   "name": "csv-keycheck",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Find identifiers that collide after numeric conversion and count extra join pairs, offline.",
   "type": "module",
   "license": "MIT",
