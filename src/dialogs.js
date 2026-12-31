@@ -325,6 +325,48 @@ function openHelp() {
   }
   target.append(el('h3','',t('sampleFiles')),buttons);
 }
+// Never reuse the address bar, search, column names, file names or local rows.
+function openDemoShare() {
+  if (!state.demo || !state.report || state.busy) return;
+  const target=showModal(t('shareDemo'));
+  const summary=state.report.summary;
+  const demo=summary.scoped?'stores':summary.files===1?'single':'join';
+  const lang=zh?'zh':'en';
+  const model=state.model==='js'?'js':'excel';
+  const label=model==='js'?'JS Number':'Excel';
+  const base='https://zfen0061-lang.github.io/csv-keycheck/';
+  const url=base+'?'+new URLSearchParams({lang,demo,model});
+  const question=demo==='join'?t('askJoin',summary.projectedPairs,label):
+    t(demo==='stores'?'askStores':'askSingle',label);
+  const preview=el('div','notice',question);
+  preview.id='demoText';
+  const link=el('a','',url);
+  link.href=url;link.rel='noopener noreferrer';link.target='_blank';
+  preview.append(link);
+  const actions=el('div','actions');
+  for (const only of [false,true]) {
+    const copy=button(t(only?'copyLink':'copyExample'),async()=>{
+      try {
+        await navigator.clipboard.writeText(only?url:question+'\n'+url);
+        copy.textContent=t('copied');
+      } catch {
+        if (!preview.isConnected) return;
+        const range=document.createRange();
+        range.selectNodeContents(only?link:preview);
+        const selection=window.getSelection();
+        selection.removeAllRanges();selection.addRange(range);
+        copy.textContent=t('manualCopy');
+      }
+    },only?'':'primary');
+    copy.id=only?'copyExampleLink':'copyExample';
+    actions.append(copy);
+  }
+  const puzzle=el('a','',t('trySix'));
+  puzzle.href=base+'six/?lang='+lang;
+  puzzle.rel='noopener noreferrer';puzzle.target='_blank';
+  actions.append(puzzle);
+  target.append(el('p','muted',t('shareHelp')),preview,actions);
+}
 function openReport() {
   const content=showModal(t('report'));
   const s=state.report.summary;

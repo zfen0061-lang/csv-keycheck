@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Find CSV identifiers that collapse into one number. Count extra row matches, inspect the original lines, and export a verified text-only XLSX locally.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="CSV KeyCheck · Why did 8 matching rows become 14?">
+<meta property="og:description" content="Trace each new match to two source lines. Compare CSV files and export text-only Excel workbooks in your browser.">
+<meta property="og:image" content="https://zfen0061-lang.github.io/csv-keycheck/preview.png">
+<meta property="og:image:alt" content="The sample shows 00123 and 123 becoming equal, with six extra matches in total.">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="color-scheme" content="light">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-{{HASH}}'; worker-src blob:; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
@@ -52,6 +58,7 @@
         <span id="origin" class="tag"></span>
         <button id="edit" class="bare" data-tip="edit"><span id="sources"></span><svg class="ic"><use href="#i-edit"/></svg></button>
         <button id="clear" class="bare" data-i="reset" hidden></button>
+        <button id="shareDemo" class="bare" data-i="shareDemo" hidden></button>
       </div>
       <div class="mode"><button class="bare" data-help><span data-i="simulate"></span><svg class="ic"><use href="#i-help"/></svg></button>
         <div class="segment"><button id="excel" data-i="excel"></button><button id="js">JS Number</button></div>

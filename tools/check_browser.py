@@ -88,6 +88,21 @@ def inspect_page(browser, path, shots):
     get("#js").click()
     expect(get("#big")).to_have_text("+5")
     settle()
+    page.evaluate(
+        """Object.defineProperty(navigator, 'clipboard', {
+        value:{writeText:async t=>{window.demoCopy=t}},configurable:true})"""
+    )
+    get("#search").fill("not-for-sharing")
+    get("#shareDemo").click()
+    get("#copyExample").click()
+    copied = page.evaluate("window.demoCopy")
+    assert "13" in copied and "not-for-sharing" not in copied
+    assert copied.endswith("https://zfen0061-lang.github.io/csv-keycheck/?lang=zh&demo=join&model=js")
+    get("#copyExampleLink").click()
+    assert page.evaluate("window.demoCopy") == copied.splitlines()[-1]
+    get("#close").click()
+    get("#search").fill("")
+    page.evaluate("Object.defineProperty(navigator, 'clipboard', {value:undefined})")
     get("#viewPairs").click()
     expect(get(".pair-table tbody tr")).to_have_count(5)
     expect(get(".pair-table")).to_contain_text("99999999999999999")
@@ -146,6 +161,7 @@ def inspect_page(browser, path, shots):
     get("#apply").click()
     expect(get("#big")).to_have_text("−1")
     settle()
+    expect(get("#shareDemo")).to_be_hidden()
     get("#edit").click()
     opened()
     a.locator("textarea").fill("note,id\na,001\nb,1\nc,2")
@@ -219,6 +235,17 @@ def inspect_page(browser, path, shots):
     expect(get("#big")).to_have_text("+2")
     settle()
     expect(get("#totals")).to_have_text("1 original pair → 3 after conversion")
+    page.set_viewport_size({"width":320, "height":800})
+    get("#shareDemo").click()
+    expect(get("#demoText a")).to_have_attribute(
+        "href", "https://zfen0061-lang.github.io/csv-keycheck/?lang=en&demo=stores&model=excel"
+    )
+    page.evaluate("Object.defineProperty(navigator, 'clipboard', {value:undefined})")
+    get("#copyExampleLink").click()
+    assert page.evaluate("window.getSelection().toString()").strip().endswith("demo=stores&model=excel")
+    width_ok()
+    get("#close").click()
+    page.set_viewport_size({"width": 1320, "height": 885})
     get("#viewPairs").click()
     expect(get(".pair-table tbody tr")).to_have_count(2)
     expect(get(".pair-table")).to_contain_text("Group · North")
@@ -294,6 +321,7 @@ def inspect_page(browser, path, shots):
     get("#apply").click()
     expect(get("#big")).to_have_text("+1")
     settle()
+    expect(get("#shareDemo")).to_be_hidden()
     get("#open").click()
     a.locator("input[type=file]").set_input_files([
         {"name": "a.csv", "mimeType": "text/csv", "buffer": b"id\n1"},

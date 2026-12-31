@@ -55,7 +55,10 @@ h1{font-size:clamp(27px,2.6vw,35px);line-height:1.2;letter-spacing:-1.3px;font-w
 .inputs #edit{overflow-wrap:anywhere;min-width:0}
 .source b,.column-names{unicode-bidi:isolate}
 .plus{color:#708780;font-size:14px;font-weight:500}
-#clear{font-size:12px}
+#clear,#shareDemo{font-size:12px;flex:none}
+#shareDemo{text-decoration:underline;text-underline-offset:3px}
+#content #demoText{font:inherit;line-height:1.6;overflow-wrap:anywhere}
+#demoText a{display:block;margin-top:8px}
 .mode{gap:11px;flex:none}
 .mode .bare{font-size:13px;font-weight:500;color:var(--muted);gap:5px}
 .mode .ic{width:15px}

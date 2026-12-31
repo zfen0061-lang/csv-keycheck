@@ -4,9 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Find CSV identifiers that collapse into one number. Count extra row matches, inspect the original lines, and export a verified text-only XLSX locally.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="CSV KeyCheck · Why did 8 matching rows become 14?">
+<meta property="og:description" content="Trace each new match to two source lines. Compare CSV files and export text-only Excel workbooks in your browser.">
+<meta property="og:image" content="https://zfen0061-lang.github.io/csv-keycheck/preview.png">
+<meta property="og:image:alt" content="The sample shows 00123 and 123 becoming equal, with six extra matches in total.">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="color-scheme" content="light">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-OBEtL9r+mTeRxUkfgJhjnFqgXFVVrDRKB0ZCM2hRK8Y='; worker-src blob:; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-amDGVz/+Yw4LheAzXIUjk23lclHQ88ND5euAHxsZtHk='; worker-src blob:; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>CSV KeyCheck · Check IDs before joining tables</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='9' fill='%23096855'/%3E%3Cpath d='M8 10h12M8 17h9M8 24h5m4 0 4 4 8-11' stroke='white' stroke-width='3' stroke-linecap='round' fill='none'/%3E%3C/svg%3E">
 <style>*{box-sizing:border-box}
@@ -66,7 +72,10 @@ h1{font-size:clamp(27px,2.6vw,35px);line-height:1.2;letter-spacing:-1.3px;font-w
 .inputs #edit{overflow-wrap:anywhere;min-width:0}
 .source b,.column-names{unicode-bidi:isolate}
 .plus{color:#708780;font-size:14px;font-weight:500}
-#clear{font-size:12px}
+#clear,#shareDemo{font-size:12px;flex:none}
+#shareDemo{text-decoration:underline;text-underline-offset:3px}
+#content #demoText{font:inherit;line-height:1.6;overflow-wrap:anywhere}
+#demoText a{display:block;margin-top:8px}
 .mode{gap:11px;flex:none}
 .mode .bare{font-size:13px;font-weight:500;color:var(--muted);gap:5px}
 .mode .ic{width:15px}
@@ -409,6 +418,7 @@ input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px;margin:0}
         <span id="origin" class="tag"></span>
         <button id="edit" class="bare" data-tip="edit"><span id="sources"></span><svg class="ic"><use href="#i-edit"/></svg></button>
         <button id="clear" class="bare" data-i="reset" hidden></button>
+        <button id="shareDemo" class="bare" data-i="shareDemo" hidden></button>
       </div>
       <div class="mode"><button class="bare" data-help><span data-i="simulate"></span><svg class="ic"><use href="#i-help"/></svg></button>
         <div class="segment"><button id="excel" data-i="excel"></button><button id="js">JS Number</button></div>
@@ -498,6 +508,14 @@ const words = {
   edit:['Review files and choose the ID columns','预览文件，选择要核对的编号列'],
   reset:['Clear & reset','清除并重置'],
   demo:['Sample data','示例数据'],
+  shareDemo:['Share example','分享示例'],
+  shareHelp:['Only the public example, language and conversion model are included.','只分享公开示例、语言和转换模型。'],
+  askJoin:['Why do 8 order matches become {0} in the {1} model? Find the two source lines where 00123 meets 123.','订单原本能匹配 8 对，为什么按 {1} 模拟后变成了 {0} 对？找找 00123 和 123 是在哪两行被配到一起的。'],
+  askStores:['Two stores reused order IDs. Why does one exact match turn into three in the {0} model?','两家店用了同样的订单号。按门店分组后，为什么原本的 1 对匹配在 {0} 模拟下变成 3 对？'],
+  askSingle:['Which order IDs would become equal in the {0} model?','按 {0} 模拟，哪些订单编号会变得相同？'],
+  copyExample:['Copy question and link','复制问题和链接'],
+  copyLink:['Copy link','复制链接'],
+  trySix:['Try the six-pair puzzle ↗','试试六对匹配的找错题 ↗'],
   custom:['Local data','本地数据'],
   orders:['Orders','订单'],
   shipments:['Shipments','发货'],
@@ -606,7 +624,7 @@ const words = {
   sourceCol:['Source file','来源'],number:['Line','行号'],
   counts:['{0}× · line {1}','{0} 次 · 第 {1} 行'],
   pages:['Page {0} of {1}','第 {0} 页，共 {1} 页'],
-  reportInfo:['Review the counts, model and grouping mode below before sharing. Both XLSX exports contain original data, which may be private.','分享前请先核对下面的统计量、模型和分组方式。两种 XLSX 导出都会包含原始数据，可能涉及隐私。'],
+  reportInfo:['Review the counts, model and grouping mode below before sharing. XLSX exports contain original data, which may be private.','分享前请先核对下面的统计量、模型和分组方式。XLSX 导出包含原始数据，可能涉及隐私。'],
   copy:['Copy counts','复制统计'],copied:['Copied','已复制'],manualCopy:['Select the text and copy manually.','请选中内容后手动复制。'],
   saveReport:['Save Markdown','下载 Markdown'],
   askFeedback:['Report an issue on GitHub','在 GitHub 反馈'],
@@ -821,6 +839,7 @@ function renderInputs() {
   const grouped=!!state.report.summary.scoped;
   $('origin').textContent=t(!state.demo?'custom':grouped?'groupDemo':'demo');
   $('clear').hidden=state.demo&&!grouped;
+  $('shareDemo').hidden=!state.demo;
   $('search').placeholder=t(grouped?'searchGroup':'search');
   label($('search'),$('search').placeholder);
   const s=$('sources'); s.replaceChildren();
@@ -1320,6 +1339,48 @@ function openHelp() {
   }
   target.append(el('h3','',t('sampleFiles')),buttons);
 }
+// Never reuse the address bar, search, column names, file names or local rows.
+function openDemoShare() {
+  if (!state.demo || !state.report || state.busy) return;
+  const target=showModal(t('shareDemo'));
+  const summary=state.report.summary;
+  const demo=summary.scoped?'stores':summary.files===1?'single':'join';
+  const lang=zh?'zh':'en';
+  const model=state.model==='js'?'js':'excel';
+  const label=model==='js'?'JS Number':'Excel';
+  const base='https://zfen0061-lang.github.io/csv-keycheck/';
+  const url=base+'?'+new URLSearchParams({lang,demo,model});
+  const question=demo==='join'?t('askJoin',summary.projectedPairs,label):
+    t(demo==='stores'?'askStores':'askSingle',label);
+  const preview=el('div','notice',question);
+  preview.id='demoText';
+  const link=el('a','',url);
+  link.href=url;link.rel='noopener noreferrer';link.target='_blank';
+  preview.append(link);
+  const actions=el('div','actions');
+  for (const only of [false,true]) {
+    const copy=button(t(only?'copyLink':'copyExample'),async()=>{
+      try {
+        await navigator.clipboard.writeText(only?url:question+'\n'+url);
+        copy.textContent=t('copied');
+      } catch {
+        if (!preview.isConnected) return;
+        const range=document.createRange();
+        range.selectNodeContents(only?link:preview);
+        const selection=window.getSelection();
+        selection.removeAllRanges();selection.addRange(range);
+        copy.textContent=t('manualCopy');
+      }
+    },only?'':'primary');
+    copy.id=only?'copyExampleLink':'copyExample';
+    actions.append(copy);
+  }
+  const puzzle=el('a','',t('trySix'));
+  puzzle.href=base+'six/?lang='+lang;
+  puzzle.rel='noopener noreferrer';puzzle.target='_blank';
+  actions.append(puzzle);
+  target.append(el('p','muted',t('shareHelp')),preview,actions);
+}
 function openReport() {
   const content=showModal(t('report'));
   const s=state.report.summary;
@@ -1473,6 +1534,7 @@ $('reviewFile').onclick=()=>exportWorkbook(true);
 $('close').onclick=()=>$('modal').close();
 $('modal').onclose=()=>{if (!$('modal').open) $('content').replaceChildren();};
 $('share').onclick=openReport;
+$('shareDemo').onclick=openDemoShare;
 $('viewPairs').onclick=()=>openPairs().catch(fail);
 for (const x of document.querySelectorAll('[data-help]')) x.onclick=openHelp;
 for (const id of ['en','zh']) $(id).onclick=()=>{

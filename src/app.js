@@ -165,6 +165,7 @@ function renderInputs() {
   const grouped=!!state.report.summary.scoped;
   $('origin').textContent=t(!state.demo?'custom':grouped?'groupDemo':'demo');
   $('clear').hidden=state.demo&&!grouped;
+  $('shareDemo').hidden=!state.demo;
   $('search').placeholder=t(grouped?'searchGroup':'search');
   label($('search'),$('search').placeholder);
   const s=$('sources'); s.replaceChildren();

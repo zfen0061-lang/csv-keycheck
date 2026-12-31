@@ -6,6 +6,7 @@ $('reviewFile').onclick=()=>exportWorkbook(true);
 $('close').onclick=()=>$('modal').close();
 $('modal').onclose=()=>{if (!$('modal').open) $('content').replaceChildren();};
 $('share').onclick=openReport;
+$('shareDemo').onclick=openDemoShare;
 $('viewPairs').onclick=()=>openPairs().catch(fail);
 for (const x of document.querySelectorAll('[data-help]')) x.onclick=openHelp;
 for (const id of ['en','zh']) $(id).onclick=()=>{
