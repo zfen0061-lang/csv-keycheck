@@ -69,6 +69,13 @@ def inspect_page(browser, path, shots):
     expect(first.nth(0)).to_contain_text("00123")
     expect(first.nth(1)).to_contain_text("123")
     expect(first.nth(0)).to_contain_text("第 2 行")
+    extra = load_workbook(io.BytesIO(download(page, "#pairFile")))
+    assert extra.sheetnames == ["Extra pairs"]
+    assert extra.active.max_row == 7
+    assert list(extra.active.values)[1] == ("2", "00123", "2", "123", "123")
+    assert all(cell.data_type == "s" for row in extra.active for cell in row)
+    extra.close()
+    settle()
     width_ok()
     page.keyboard.press("Escape")
     get("#exDetail").click()
@@ -216,6 +223,9 @@ def inspect_page(browser, path, shots):
     expect(get(".pair-table tbody tr")).to_have_count(2)
     expect(get(".pair-table")).to_contain_text("Group · North")
     expect(get(".pair-table")).to_contain_text("Group · South")
+    extra = load_workbook(io.BytesIO(download(page, "#pairFile")))
+    assert [row[-1] for row in extra.active.values] == ["Group", "North", "South"]
+    extra.close()
     get("#close").click()
     expect(get("#list button")).to_have_count(2)
     get("#search").fill("North")
@@ -267,6 +277,8 @@ def inspect_page(browser, path, shots):
     width_ok()
     get("#viewPairs").click()
     get("#pairLast").click()
+    expect(get("#pairFile")).to_have_count(0)
+    expect(get(".pair-actions")).to_contain_text("20,000")
     expect(get("#pairPage")).to_have_value("500000000")
     expect(get(".pair-table tbody tr").last.locator("small")).to_have_text(["Line 100,001", "Line 100,001"])
     width_ok()

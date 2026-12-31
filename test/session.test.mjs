@@ -26,6 +26,11 @@ test('pair pages stay bounded, reset on replacement and retain precise compariso
   assert.throws(()=>page(2),{code:'BAD_RANGE'});
   rpc({type:'switch',data:{model:'js'}});
   assert.equal(page(1).items[1].value,'9007199254740992');
+  assert.equal(page(0).limit,20000);
+  const workbook=rpc({type:'export',data:{pairs:true,lang:'zh'}});
+  assert.deepEqual(workbook.stats,{sheets:1,rows:23,cells:138});
+  assert.ok(new TextDecoder().decode(workbook.bytes).includes(scope));
+  assert.throws(()=>rpc({type:'export',data:{pairs:true,review:true}}),{code:'BAD_REQUEST'});
   rpc(demo('js'));
   assert.equal(page(0).total,4);
   assert.equal(page(0).items[0].scope,undefined);

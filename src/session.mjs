@@ -1,7 +1,7 @@
 import {parseCSV, decodeCSV} from './csv.mjs';
 import {audit} from './audit.mjs';
 import {reviewSheets} from './review.mjs';
-import {indexExtraPairs} from './pairs.mjs';
+import {indexExtraPairs, extraPairSheets} from './pairs.mjs';
 import {writeWorkbook, verifyWorkbook} from './workbook.mjs';
 
 function sessionFail(code) {
@@ -99,7 +99,7 @@ export function createSession() {
         value:excerpt(p.value,330), ...(p.scope == null ? {} : {scope:excerpt(p.scope,100)}),
         clipped:p.idA.length > 330 || p.idB.length > 330 || p.value.length > 330 || p.scope?.length > 100,
       }));
-      return {total:pairIndex.total, size, items};
+      return {total:pairIndex.total, limit:pairIndex.limit, size, items};
     }
     if (type === 'list') {
       const {filter, query='', page=0} = data;
@@ -147,7 +147,9 @@ export function createSession() {
       return {items:result, total:group.a+group.b};
     }
     if (type === 'export') {
-      const sheets = data.review ? reviewSheets(files,report,data.lang) :
+      if (data.pairs && data.review) sessionFail('BAD_REQUEST');
+      const sheets = data.pairs ? extraPairSheets(files,report,data.lang,pairIndex) :
+        data.review ? reviewSheets(files,report,data.lang) :
         files.map((f,i)=>({name:i?'File B':'File A',rows:f.rows,hasHeader:f.hasHeader}));
       const bytes = writeWorkbook(sheets);
       const stats = verifyWorkbook(bytes, sheets);
