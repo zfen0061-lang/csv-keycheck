@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { parseCSV } from '../src/csv.mjs';
 import { audit } from '../src/audit.mjs';
 import { reviewSheets } from '../src/review.mjs';
+import { extraPairSheets } from '../src/pairs.mjs';
 import { verifyWorkbook, writeWorkbook } from '../src/workbook.mjs';
 
 function source(text, key = 0, header = true) {
@@ -184,6 +185,50 @@ function fixture(t, inputs) {
   }
   return { dir, run };
 }
+
+test('CLI exports each additional match once and keeps scoped evidence out of the summary', t => {
+  const a = 'id,store\n00123,=1+1\n123,=1+1\n00123,Elsewhere';
+  const b = 'id,store\n123,=1+1\n123,=1+1\n00123,=1+1';
+  const { dir, run } = fixture(t, { 'private.csv':a, 'other.csv':b });
+  const files = [a,b].map(text=>({...source(text),scope:1}));
+  const data = audit(...files);
+  const sheets = extraPairSheets(files,data,'zh');
+  assert.deepEqual(sheets[0].rows, [
+    ['A 起始行号','A 原始编号','B 起始行号','B 原始编号','转换值（Excel）','分组'],
+    ['2','00123','2','123','123','=1+1'],
+    ['2','00123','3','123','123','=1+1'],
+    ['3','123','4','00123','123','=1+1'],
+  ]);
+  const args = ['private.csv','--key','id','--scope','store','--against','other.csv','--json'];
+  const result = run([...args,'--pairs','private.xlsx','--review-lang','zh']);
+  assert.equal(result,run(args));
+  assert.equal(JSON.parse(result).extraPairs,3);
+  assert.doesNotMatch(result,/00123|1\+1|Elsewhere|store/);
+  const bytes = readFileSync(join(dir,'private.xlsx'));
+  assert.equal(verifyWorkbook(bytes,sheets).cells,24);
+  assert.equal(JSON.parse(run([...args,'--pairs','private.xlsx'],1)).error.code,'OUTPUT_EXISTS');
+  for (const extra of [['--pairs','bad.csv'],['--pairs','x.xlsx','--review','y.xlsx'],
+      ['--pairs','x.xlsx','--xlsx','y.xlsx']]) {
+    assert.equal(JSON.parse(run([...args,...extra],1)).error.code,'USAGE');
+  }
+  assert.equal(JSON.parse(run(['private.csv','--key','id','--pairs','single.xlsx','--json'],1)).error.code,'USAGE');
+});
+
+test('no extra pairs give only headers, oversized joins cannot write a partial workbook', t => {
+  const a=source('id\n1'), b=source('id\n01');
+  assert.equal(extraPairSheets([a,a],audit(a,a))[0].rows.length,1);
+  assert.equal(extraPairSheets([a,b],audit(a,b,'js'))[0].rows[0][4],'Projected ID (JS Number)');
+  const many='id\n'+'01\n'.repeat(20000);
+  const full=source(many);
+  assert.equal(extraPairSheets([a,full],audit(a,full))[0].rows.length,20001);
+  const {dir,run}=fixture(t,{a:'id\n1\n1',b:many});
+  const error=run(['a','--key','id','--against','b','--pairs','private.xlsx','--json'],1);
+  assert.equal(JSON.parse(error).error.code,'PAIR_LIMIT');
+  assert.equal(existsSync(join(dir,'private.xlsx')),false);
+  const long=source('id\n'+'0'.repeat(32000)+'1');
+  const repeated=source('id\n'+'1\n'.repeat(2200));
+  assert.throws(()=>extraPairSheets([long,repeated],audit(long,repeated)),{code:'WORKBOOK_SIZE'});
+});
 
 test('CLI review leaves normal and JSON summaries unchanged and verifies the private workbook', t => {
   const text = 'sensitive_id,note\n00123,private\n123,private\nsensitive-77,private\nsensitive-77,private\n';

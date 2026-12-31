@@ -4,6 +4,7 @@ import { parseArgs } from 'node:util';
 import { decodeCSV, parseCSV } from '../src/csv.mjs';
 import { audit } from '../src/audit.mjs';
 import { reviewSheets } from '../src/review.mjs';
+import { extraPairSheets } from '../src/pairs.mjs';
 import { verifyWorkbook, writeWorkbook } from '../src/workbook.mjs';
 
 const help = [
@@ -26,7 +27,8 @@ const help = [
   '  --fail-on-collision    Exit 2 on projected collisions. Errors exit 1.',
   '  --xlsx FILE.xlsx       Save a verified workbook containing all original cells.',
   '  --review FILE.xlsx     Save flagged IDs, lines, extra matches and any groups.',
-  '  --review-lang LANG     Use en (default) or zh for review headers and reasons.',
+  '  --pairs FILE.xlsx      Save both source lines for each extra pair, up to 20,000.',
+  '  --review-lang LANG     Choose en (default) or zh for --review or --pairs.',
   '                         Choose one export. Existing files are never overwritten.',
   '  -h, --help             Show this help.',
 ].join('\n');
@@ -47,6 +49,7 @@ const flags = {
   'fail-on-collision': { type: 'boolean' },
   xlsx: { type: 'string' },
   review: { type: 'string' },
+  pairs: { type: 'string' },
   'review-lang': { type: 'string' },
   help: { type: 'boolean', short: 'h' },
 };
@@ -100,13 +103,16 @@ function options(args) {
   if (!['excel', 'js'].includes(values.model)) {
     throw new CliError('USAGE', 'Choose --model excel or --model js.');
   }
-  if (values.xlsx && values.review) {
-    throw new CliError('USAGE', 'Choose either --xlsx or --review for this run.');
+  if ([values.xlsx, values.review, values.pairs].filter(Boolean).length > 1) {
+    throw new CliError('USAGE', 'Choose one of --xlsx, --review or --pairs for this run.');
   }
-  if (values['review-lang'] && (!values.review || !['en', 'zh'].includes(values['review-lang']))) {
-    throw new CliError('USAGE', 'Use --review-lang en or zh together with --review.');
+  if (values.pairs && !values.against) {
+    throw new CliError('USAGE', 'Use --pairs together with --against FILE.');
   }
-  const output = values.xlsx ?? values.review;
+  if (values['review-lang'] && (!(values.review || values.pairs) || !['en', 'zh'].includes(values['review-lang']))) {
+    throw new CliError('USAGE', 'Use --review-lang en or zh together with --review or --pairs.');
+  }
+  const output = values.xlsx ?? values.review ?? values.pairs;
   if (output && !/\.xlsx$/i.test(output)) {
     throw new CliError('USAGE', 'The workbook output must have an .xlsx extension.');
   }
@@ -180,7 +186,7 @@ function loadTable(opts, right) {
     table = parseCSV(text, { delimiter, header: !opts['no-header'], stripBOM: false });
   } catch (error) {
     if (error.name === 'CSVError') {
-      const message = opts.review ? error.message.replace(/\bline \d+/gi, 'a source line') : error.message;
+      const message = opts.review || opts.pairs ? error.message.replace(/\bline \d+/gi, 'a source line') : error.message;
       throw new CliError(error.code, label + '. ' + message);
     }
     throw error;
@@ -198,17 +204,18 @@ function loadTable(opts, right) {
 }
 
 function exportWorkbook(opts, files, result) {
-  const path = opts.xlsx ?? opts.review;
+  const path = opts.xlsx ?? opts.review ?? opts.pairs;
   let bytes;
   try {
-    const sheets = opts.review
-      ? reviewSheets(files, result, opts['review-lang'])
+    const review = opts.pairs ? extraPairSheets : reviewSheets;
+    const sheets = opts.review || opts.pairs
+      ? review(files, result, opts['review-lang'])
       : files.map((file, i) => ({ name: i ? 'File B' : 'File A', rows: file.rows, hasHeader: file.hasHeader }));
     bytes = writeWorkbook(sheets);
     verifyWorkbook(bytes, sheets);
   } catch (error) {
-    if (error.name === 'ReviewError' || error.name === 'WorkbookError') {
-      const message = opts.review ? error.message.replace(/^Sheet \d+[^:]*: /, '') : error.message;
+    if (['ReviewError', 'WorkbookError', 'PairError'].includes(error.name)) {
+      const message = opts.review || opts.pairs ? error.message.replace(/^Sheet \d+[^:]*: /, '') : error.message;
       throw new CliError(error.code, message);
     }
     throw new CliError('WORKBOOK_FAILED', 'Could not build and verify the workbook.');
@@ -268,7 +275,7 @@ function run(args) {
   const b = opts.against ? loadTable(opts, true) : null;
   const result = audit(a, b, opts.model);
   const summary = publicSummary(result.summary);
-  if (opts.xlsx || opts.review) exportWorkbook(opts, b ? [a, b] : [a], result);
+  if (opts.xlsx || opts.review || opts.pairs) exportWorkbook(opts, b ? [a, b] : [a], result);
   console.log(opts.json ? JSON.stringify(summary) : report(summary));
   if (opts['fail-on-collision'] && summary.collisionGroups > 0) process.exitCode = 2;
 }

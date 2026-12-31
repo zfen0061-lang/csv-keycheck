@@ -1,8 +1,9 @@
 // Select a page of *new* matches in A-line, B-line order. For one A row,
 // the B records with the same unconverted key are exactly the records to skip.
 // Keep positions, not copies of the text or a materialized join.
-function pairError(code) {
-  throw Object.assign(new Error(code), {code});
+const pairLimit = 20000;
+function pairError(code, message = code) {
+  throw Object.assign(new Error(message), {name:'PairError', code});
 }
 
 // First index for which the monotone predicate becomes true, or length.
@@ -51,7 +52,7 @@ export function indexExtraPairs(files, report) {
 
   function range(offset, size) {
     if (!Number.isSafeInteger(offset) || offset < 0 ||
-        !Number.isSafeInteger(size) || size < 1 || size > 20000) pairError('BAD_RANGE');
+        !Number.isSafeInteger(size) || size < 1 || size > pairLimit) pairError('BAD_RANGE');
     const result = [];
     const stop = Math.min(total, offset + size);
     let slot = firstPosition(spans.length, k => spans[k].end > offset);
@@ -75,5 +76,34 @@ export function indexExtraPairs(files, report) {
     }
     return result;
   }
-  return {total, range};
+  return {total, range, limit:pairLimit};
+}
+
+// Export all pairs or none. A page of matches must never look like the complete set.
+export function extraPairSheets(files, report, lang = 'en', index = null) {
+  const {summary} = report;
+  if (files.length !== 2 || summary.files !== 2) pairError('BAD_SOURCE');
+  if (summary.extraPairs > pairLimit) {
+    pairError('PAIR_LIMIT', 'More than 20,000 extra pairs. Use --review for per-row counts.');
+  }
+  const zh = lang === 'zh';
+  const model = summary.model === 'js' ? 'JS Number' : 'Excel';
+  const header = zh
+    ? ['A 起始行号','A 原始编号','B 起始行号','B 原始编号','转换值（'+model+'）']
+    : ['A line','A original ID','B line','B original ID','Projected ID ('+model+')'];
+  if (summary.scoped) header.push(zh ? '分组' : 'Group');
+  const rows = [header];
+  const pairs = index ?? indexExtraPairs(files, report);
+  if (pairs.total !== summary.extraPairs) pairError('BAD_SOURCE');
+  let chars = 0;
+  for (const p of pairs.range(0, pairLimit)) {
+    const row = [String(p.lineA), p.idA, String(p.lineB), p.idB, p.value];
+    if (summary.scoped) row.push(p.scope);
+    // A single long ID can repeat thousands of times. Bound even the minimum
+    // payload before running the workbook writer's exact UTF-8 and XML checks.
+    for (const field of row) chars += field.length;
+    if (chars > 64 * 1024 * 1024) pairError('WORKBOOK_SIZE', 'The output workbook exceeds 64 MiB.');
+    rows.push(row);
+  }
+  return [{name:'Extra pairs', rows, hasHeader:true}];
 }
