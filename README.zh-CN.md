@@ -12,7 +12,7 @@
 
 [订单表第 2 行](samples/orders.csv#L2)的编号是 `00123`，[发货表第 2 行](samples/shipments.csv#L2)的 S1 引用的是 `123`。按原始文本，订单 `00123` 只与发货表第 3 行的 S2 匹配。去掉前导零，两笔订单就都能配上两次发货。
 
-点[在线演示](https://zfen0061-lang.github.io/csv-keycheck/?lang=zh&demo=join)里的「查看原行」，可以回查这一组。再切换「JS Number」，观察哪些长编号只有在某一种模型下才会合并。
+点[在线演示](https://zfen0061-lang.github.io/csv-keycheck/?lang=zh&demo=join)里的「逐对查看」，第一条就是上面这笔订单。核对多出来的 6 对，再切到「JS Number」，看看这次多出的 5 对有什么不同。点「分享示例」可以把问题和公开样例链接发给同事。
 
 | 同一批 11 行订单与 8 行发货记录 | 匹配行对 | 比原始文本多出 |
 | --- | ---: | ---: |
@@ -43,7 +43,7 @@
 
 ## 核对自己的数据
 
-1. 点「导入或粘贴」，选择单表或双表。也能先[下载 HTML](https://github.com/zfen0061-lang/csv-keycheck/releases/latest/download/csv-keycheck.html)，关掉网络后双击使用。
+1. 把一张或两张表拖进页面，或点「导入或粘贴」。也能先[下载 HTML](https://github.com/zfen0061-lang/csv-keycheck/releases/latest/download/csv-keycheck.html)，关掉网络后双击使用。
 2. 每个文件分别选编号列。先看预览，确认列名、首行和分隔符识别正确。支持逗号、制表符、分号和竖线。旧版中文文件可手选 GB18030。
 3. 查看编号合并、值有变化、原本重复和需人工核对的组。点某一组能看到原始行号、重复次数及多配行对的算式。
 4. 根据业务决定哪些编号需要区分。导入时将编号列指定为文本，或下载下列文件。
@@ -51,10 +51,11 @@
 | 操作 | 下载内容 |
 | --- | --- |
 | 导出 XLSX | 每个输入文件一张表，所有原始单元格都按文本写入，包括看上去像公式的字符串。 |
+| 逐对查看 → 导出全部多配行对 XLSX | 每行列出 A、B 两张表的行号、原始编号、转换值以及可选的分组。最多导出 2 万对。超过上限仍能跳到任意页，或使用核对清单。 |
 | 核对清单 XLSX | 仅列需要检查的记录，包含文件、行号、原编号、转换值、原因和多配次数。启用分组时，第七列保留分组原文。双表时只加总 A 表即可，B 表从另一侧列出了同一批行对。 |
 | 统计报告 | 只保留转换模型、分组模式和汇总数字，省略文件名、列名、编号、分组原文与原始行号。可以预览后复制或保存成 Markdown。 |
 
-两个工作簿都含原始数据，请妥善保管。程序在发起下载前会逐格回读，核对预期文本。没有需要检查的行时，核对清单只有表头。
+工作簿含原始数据，请妥善保管。下载前程序会逐格回读核对。没有需要检查的行时，核对清单只有表头。[如何直接找到第 100 亿对匹配](docs/verification.md#finding-an-individual-pair)
 
 ## 在项目中使用
 
@@ -64,7 +65,7 @@
 node bin/keycheck.mjs samples/orders.csv --key order_id --against samples/shipments.csv --right-key reference --model excel --json
 ~~~
 
-加 `--fail-on-collision` 时，发现不同编号合并会返回退出码 `2`。输入或操作错误返回 `1`。导出原文用 `--xlsx originals.xlsx`，生成中文核对清单用 `--review review.xlsx --review-lang zh`。已有文件不会被覆盖。
+加 `--fail-on-collision` 时，发现不同编号合并会返回退出码 `2`。输入或操作错误返回 `1`。导出明细用 `--pairs matches.xlsx --review-lang zh`，核对清单用 `--review review.xlsx`，原文用 `--xlsx originals.xlsx`。已有文件不会被覆盖。
 
 ## 哪些情况要自己判断
 

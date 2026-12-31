@@ -12,7 +12,7 @@
 
 [Orders, line 2](samples/orders.csv#L2) has ID `00123`. [Shipments, line 2](samples/shipments.csv#L2) references `123`. The order actually belongs with shipment S2 on line 3. Drop the leading zeros and both shipments now match both orders.
 
-In the [live example](https://zfen0061-lang.github.io/csv-keycheck/?lang=en&demo=join), select **View lines** to inspect the originals. Switch from Excel to **JS Number**. Some long identifiers collide under only one model.
+In the [live example](https://zfen0061-lang.github.io/csv-keycheck/?lang=en&demo=join), select **See extra pairs**. The first line pairs order `00123` with shipment `123`. Find all six new matches, then switch to **JS Number** and see which five appear there. **Share example** copies a question and a link to the public sample.
 
 | Join the same 11 orders and 8 shipments by | Matching row pairs | Extra pairs |
 | --- | ---: | ---: |
@@ -43,7 +43,7 @@ A script that matches on the text of the key alone can return all **six** reques
 
 ## Check your files
 
-1. Choose **Import or paste**. Start with one table or select **Compare two**. You can also double-click the [downloaded HTML](https://github.com/zfen0061-lang/csv-keycheck/releases/latest/download/csv-keycheck.html) with the network off.
+1. Drop one or two tables on the page, or choose **Import or paste**. You can also double-click the [downloaded HTML](https://github.com/zfen0061-lang/csv-keycheck/releases/latest/download/csv-keycheck.html) with the network off.
 2. Pick the ID column in each file. Confirm the preview, headers, delimiter and encoding. CSV, TSV, semicolon and pipe are supported. Choose a legacy encoding such as GB18030 explicitly.
 3. Inspect the collision groups and their original physical line numbers. Search uses the full text. Click a group to see the counts, arithmetic and source lines.
 4. Decide which IDs should stay distinct in your own system. Import identifiers as text, or save one of these outputs.
@@ -51,10 +51,11 @@ A script that matches on the text of the key alone can return all **six** reques
 | Output | What it includes |
 | --- | --- |
 | **Export XLSX** | Every original cell in one sheet per input. All values are written as text, including formula-like strings. |
+| **See extra pairs → All extra pairs · XLSX** | Both source lines, both original IDs, projected value and optional group. Up to 20,000 extra pairs. For larger joins, jump to any page or use the per-row review. |
 | **Review XLSX** | Flagged rows with original IDs, lines, projected values, reasons and extra matches. When grouping, a seventh column contains the original group. Sum **A** alone to avoid counting a pair twice. |
 | **Counts report** | Model, grouping mode and totals. No file names, headers, group values, raw IDs or row locations. Preview the Markdown before sharing. |
 
-Workbooks contain private data. Both exports are read back and checked against the intended text before download. A review of a clean file has a header only.
+Keep workbooks private. Every cell is read back and checked against the intended text before download. A review of a clean file has a header only. [How the inspector reaches the ten-billionth match](docs/verification.md#finding-an-individual-pair)
 
 ## In a terminal
 
@@ -64,7 +65,7 @@ Use Node.js 20+ from a checkout. There are no runtime dependencies, build tools 
 node bin/keycheck.mjs samples/orders.csv --key order_id --against samples/shipments.csv --right-key reference --model excel --json
 ~~~
 
-Add `--fail-on-collision` to exit with code **2** on collisions. Errors exit with **1**. Use `--xlsx original.xlsx` or `--review review.xlsx` to write a new workbook. [Full options and examples](docs/cli.md)
+Add `--fail-on-collision` to exit with code **2** on collisions. Errors exit with **1**. Choose `--pairs matches.xlsx` for individual pairs, `--review review.xlsx` for flagged records, or `--xlsx original.xlsx` for all source cells. [Full options and examples](docs/cli.md)
 
 ## What the numbers mean
 

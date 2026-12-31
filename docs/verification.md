@@ -29,7 +29,17 @@ converted(G) = (sum of A(k)) × (sum of B(k))
 extra(G)     = converted(G) − exact(G)
 ~~~
 
-All exact matches remain matches under a deterministic conversion applied to both files. The difference counts row pairs with **different** original keys. A counterexample needs at most one alternative from either side if the first two encountered keys happen to agree. The code never generates all pairs.
+All exact matches remain matches under a deterministic conversion applied to both files. The difference counts row pairs with **different** original keys. A counterexample needs at most one alternative from either side if the first two encountered keys happen to agree. Counting does not materialize the join.
+
+## Finding an individual pair
+
+The [inspector](../src/pairs.mjs) builds an index on the first request. Within each projected value and exact group, keep the B rows in input order. For each raw ID also keep its sorted positions in that list. Those positions are the original matches to skip. For each A row, add the number of remaining B rows to a running total.
+
+For a zero-based pair offset, binary-search the running totals for its A row. To find eligible B row number `r`, suppose `omit[k]` is the position of the kth excluded B row. Exactly `omit[k] - k` eligible rows precede it. A second binary search counts the exclusions with `omit[k] - k <= r`. Add that count to `r` to obtain the B position. This works even when most B rows are already exact matches.
+
+The index uses space linear in the number of records. The browser requests 20 pairs per page, ordered by A line then B line. [Tests](../test/pairs.test.mjs) compare 320 generated tables with exhaustive joins, seek directly to pair 10,000,000,000 on two synthetic 100,000-row inputs, and check a case with 99,999 excluded B rows. [Browser checks](../tools/check_browser.py) also jump to that last page at 320 px. The ten billion figure refers to possible matches between the two inputs.
+
+The optional pair workbook includes every extra pair up to the 20,000-pair ceiling, subject to workbook size and text limits. Larger joins remain browsable. The sample-share button builds a link only for built-in examples from a fixed public address, language, preset and model. Local imports offer counts and private exports instead.
 
 The counting pass uses maps and expected linear time in the input size. The UI separately sorts the collision groups. Memory holds the parsed inputs and one entry per distinct key and projected group. Each file has at most 100,001 records, so every possible pair count fits within the safe integer range. The limits also bound the number of spreadsheet cells and the length of a single export.
 

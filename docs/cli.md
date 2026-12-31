@@ -57,7 +57,8 @@ node bin/keycheck.mjs orders.csv --key id --encoding gb18030 --against shipments
 | `--fail-on-collision` | Exit with 2 when at least one collision group exists. |
 | `--xlsx FILE.xlsx` | Write all original cells to a new text-formatted workbook after in-memory verification. |
 | `--review FILE.xlsx` | Write flagged IDs, source locations, extra match counts and any selected group values. Use one export option per run. |
-| `--review-lang LANG` | Choose English (`en`, default) or Chinese (`zh`) labels and reasons for `--review`. |
+| `--pairs FILE.xlsx` | With `--against`, write the complete list of extra matches. Maximum 20,000 pairs. |
+| `--review-lang LANG` | Choose English (`en`, default) or Chinese (`zh`) labels for `--review` or `--pairs`. |
 | `-h`, `--help` | Show built-in help. |
 
 Select a duplicate or blank header by position. With numeric headers, use `--key name:1` for the header literally named `1` and `--key index:1` for the first column. Use `name:` before a header that itself starts with `name:` or `index:`. For example, `--key name:index:2` selects the literal header `index:2`. Quote paths and headers containing spaces.
@@ -123,6 +124,16 @@ The sheet lists A first, then B, in original record order. **Source line** is th
 
 A clean audit creates a header-only review sheet. For Chinese headers and reasons, add `--review-lang zh`. Use `--review` and `--xlsx` in separate runs with different output names.
 
+## Trace the extra matches
+
+~~~sh
+node bin/keycheck.mjs samples/orders.csv --key order_id --against samples/shipments.csv --right-key reference --pairs matches.xlsx --json
+~~~
+
+The Excel model writes six data rows. The first contains `2`, `00123`, `2`, `123` and `123`. Those are the starting line and original key on each side, followed by the value they now share. A group adds a final column. Original text matches are excluded. With no extras, the sheet has just a header.
+
+Choose one export per run. Above 20,000 pairs, `--pairs` returns `PAIR_LIMIT` and creates no file. Use `--review` for per-row totals or the browser inspector for individual matches. The normal workbook limits still apply.
+
 ## Exit codes and privacy
 
 | Exit | Meaning |
@@ -133,6 +144,6 @@ A clean audit creates a header-only review sheet. For Chinese headers and reason
 
 For CI, run the audit with `--json --fail-on-collision` and let the job use its exit code. The text and JSON summaries omit IDs, group values, original headers and file paths. Shell command history and CI command logs may still contain the arguments. Use numeric selectors if header names are sensitive.
 
-**Keep workbooks private.** A `--review` file contains flagged IDs, original source lines and any selected group values. It omits unrelated columns. A `--xlsx` file contains every original column, including unselected data, with a separate sheet per input. Headerless inputs retain the first row as ordinary data. Both exports store every cell as text, including formula-like strings. The writer verifies each generated cell against the requested sheet before exclusively creating the output. It refuses to overwrite existing files.
+**Keep workbooks private.** Both `--review` and `--pairs` include original IDs, lines and any selected group values. A `--xlsx` file contains every original column, including unselected data, with a separate sheet per input. Headerless inputs retain the first row as ordinary data. Every cell is written as text, including formula-like strings. The writer verifies each generated cell before exclusively creating the output. It refuses to overwrite existing files.
 
 Each regular input file and its decoded UTF-8 representation are limited to 8 MiB. Each file may contain up to 100,001 records including the header, 256 columns and 400,000 cells. Workbook export additionally limits the combined sheets to 400,000 cells and 64 MiB, with up to 32,767 UTF-16 code units and 253 line feeds per cell. The review sheet fits up to 66,665 flagged records with six columns or 57,141 with seven columns when grouped, plus its header. Larger reviews fail before writing a file. If only export fails, omit the export options to get the audit summary.
