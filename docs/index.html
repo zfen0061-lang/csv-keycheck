@@ -6,7 +6,7 @@
 <meta name="description" content="Find CSV identifiers that collapse into one number. Count extra row matches, inspect the original lines, and export a verified text-only XLSX locally.">
 <meta name="color-scheme" content="light">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Rk6LulKRJNvCDtP8v4Ak4A92/iOnfajNZM8Job6mjRk='; worker-src blob:; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-OBEtL9r+mTeRxUkfgJhjnFqgXFVVrDRKB0ZCM2hRK8Y='; worker-src blob:; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>CSV KeyCheck · Check IDs before joining tables</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='9' fill='%23096855'/%3E%3Cpath d='M8 10h12M8 17h9M8 24h5m4 0 4 4 8-11' stroke='white' stroke-width='3' stroke-linecap='round' fill='none'/%3E%3C/svg%3E">
 <style>*{box-sizing:border-box}
@@ -75,6 +75,7 @@ h1{font-size:clamp(27px,2.6vw,35px);line-height:1.2;letter-spacing:-1.3px;font-w
 .impact{display:flex;flex-direction:column;justify-content:center;gap:24px;color:#fff;background:linear-gradient(122deg,#103c36 0%,#10332f 83%);padding:24px 28px;border-color:#143d37;position:relative;isolation:isolate;overflow:hidden}
 .impact:after{content:"";position:absolute;right:-10px;top:-40px;width:170px;height:140px;background:radial-gradient(#c6f4da24 1.1px,transparent 1.2px) 0 0/12px 12px;mask-image:linear-gradient(235deg,#000 14%,transparent 75%);z-index:-1}
 .hero{gap:18px;flex-wrap:wrap;row-gap:7px}
+#dropHint{pointer-events:none;position:fixed;inset:12px;z-index:9;border:3px dashed var(--accent);border-radius:16px;background:#e6f9f2f2;display:grid;place-content:center;color:#084a3f;text-align:center;font-size:clamp(18px,3vw,30px);font-weight:650}
 #big{color:#ffca83;letter-spacing:-3.5px;line-height:1;font-size:clamp(52px,5vw,72px);font-weight:650;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 #big.wide{font-size:clamp(28px,3.3vw,48px);letter-spacing:-1.6px}
 #big.good{color:#acedd4}
@@ -467,6 +468,7 @@ input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px;margin:0}
   <div id="content"></div>
 </dialog>
 <div id="toast" role="status" hidden></div>
+<div id="dropHint" data-i="dropTables" hidden></div>
 <div id="live" class="sr-only" aria-live="polite"></div>
 <script>
 (()=>{
@@ -490,7 +492,7 @@ const words = {
   pairLimitHint:['The workbook limit is {0} pairs. Browse any page below or use Review XLSX for per-row counts.','行对明细最多可导出 {0} 对。下方可查看任意一页，或返回主页面导出每行的核对清单。'],
   local:['Files stay on this device','文件仅在本机处理'],
   title:['Which IDs could get mixed up?','哪些编号会被误认成同一个？'],
-  subtitle:['Check a CSV or compare two tables before a spreadsheet turns IDs into numbers.','在表格把编号转成数字之前，检查一列编号，或找出两张表里可能多配的记录。'],
+  subtitle:['Drop one CSV here to check IDs, or two to see which rows would match after conversion.','把一张 CSV 拖到页面上检查编号，或拖入两张表，看看哪些行会因数字转换而多配。'],
   import:['Import or paste','导入或粘贴'],
   export:['Export XLSX','导出 XLSX'],
   edit:['Review files and choose the ID columns','预览文件，选择要核对的编号列'],
@@ -592,6 +594,9 @@ const words = {
   limits:['Up to 8 MiB per file. Check the preview before continuing. No data is uploaded.','每份上限 8 MiB。请核对预览和列名，文件不会上传。'],
   choose:['Choose a file or paste data.','请选择文件或粘贴数据。'],
   onlyOne:['Choose one file per panel.','每个区域一次只能放一份文件。'],
+  dropTables:['Drop one or two tables to preview','松开鼠标，预览一张或两张表'],
+  tooManyFiles:['Drop one or two files at a time. The previous result is unchanged.','一次请拖入一份或两份文件。原核对结果已保留。'],
+  dropTwo:['Drop one or two CSV or TSV files, or paste a table.','拖入一份或两份 CSV、TSV 文件，也可以粘贴表格。'],
   refresh:['Updating preview…','正在更新预览…'],
   detail:['Where this value comes from','这个值来自哪些行'],
   keyGroup:['Distinct originals','按原编号汇总'],rowGroup:['All source lines','逐行查看'],
@@ -1000,7 +1005,7 @@ function segments(options, current, change) {
   }
   return row;
 }
-function openInput(edit=false) {
+function openInput(edit=false,incoming=[]) {
   const target=showModal(t('importTitle'),edit && state.inputs.length===2);
   const draftSpecs=edit?state.inputs.map(f=>({...f})):[];
   const block=el('div','drafts');
@@ -1038,6 +1043,10 @@ function openInput(edit=false) {
     block.classList.toggle('single',total===1);
     if (total===2 && !data[1]) createEditor(1);
     if (data[1]) data[1].box.hidden=total===1;
+    if (data[1]) {
+      data[0].box.querySelector('input[type=file]').multiple=false;
+      data[0].box.querySelector('textarea').placeholder=t('drop');
+    }
     sync();
   }
   const controls=segments([[1,t('single')],[2,t('join')]],total,mode);
@@ -1057,7 +1066,7 @@ function openInput(edit=false) {
     let anchor=previous?{key:spec.key,header:spec.header,name:previous.headers[spec.key]}:null;
     let groupAnchor=previous&&spec.scope!=null?{key:spec.scope,header:spec.header,name:previous.headers[spec.scope]}:null;
     const box=el('section','draft');
-    const editor={spec,box,ready:false};
+    const editor={spec,box,ready:false,upload};
     data.push(editor);box.dataset.side=letter;
     const labelText=t('file',letter);
     const head=el('div','line spread');
@@ -1067,6 +1076,10 @@ function openInput(edit=false) {
     const browse=button(t('browse'),()=>filePicker.click(),'browse');
     browse.prepend(icon('upload'));head.append(el('span','name',labelText),browse,filePicker);
     const area=el('textarea');area.placeholder=t('drop');area.value=spec.text??'';
+    if (!i && !edit) {
+      filePicker.multiple=true;
+      area.placeholder=t('dropTwo');
+    }
     area.setAttribute('autocomplete','off');area.setAttribute('autocapitalize','off');
     area.setAttribute('autocorrect','off');area.setAttribute('translate','no');
     area.spellcheck=false;label(area,labelText+' · '+t('drop'));
@@ -1177,13 +1190,18 @@ function openInput(edit=false) {
     }
     async function upload(files) {
       if (!files?.length) return;
+      if (!i && !edit && files.length===2 && total===1 && !data[1] && !spec.bytes && !spec.text) {
+        controls.querySelector('[data-mode="2"]').click();
+        data[1].upload([files[1]]);
+        files=[files[0]];
+      }
       const file=files[0];
       const token=++readRevision;
       invalidate();
       // Do not reuse a previous file after a rejected import.
       resetColumns();delete spec.bytes;delete spec.name;spec.text='';area.value='';
       paintMode();
-      if (files.length!==1) { problem(t('onlyOne'));return; }
+      if (files.length!==1) { problem(t(files.length>2?'tooManyFiles':'onlyOne'));return; }
       if (file.size>8*1024*1024) { problem(t('TOO_LARGE'));return; }
       try {
         const bytes=new Uint8Array(await file.arrayBuffer());
@@ -1220,7 +1238,8 @@ function openInput(edit=false) {
   const tools=el('div','line group-tools');
   tools.append(controls,switcher);
   target.append(tools,guide,block,error,foot);
-  if (!edit) block.querySelector('textarea')?.focus();
+  if (incoming.length) data[0].upload(incoming);
+  else if (!edit) block.querySelector('textarea')?.focus();
 }
 async function openDetail(index) {
   const target=showModal(t('detail'));
@@ -1479,8 +1498,22 @@ $('search').oninput=()=>{
   clearTimeout(searchTimer);
   searchTimer=setTimeout(()=>renderList().catch(fail),100);
 };
-for (const event of ['dragover','drop']) window.addEventListener(event,e=>{
-  if (e.dataTransfer?.types.includes('Files')) e.preventDefault();
+window.addEventListener('dragover',e=>{
+  if (!e.dataTransfer?.types.includes('Files')) return;
+  e.preventDefault();
+  $('dropHint').hidden=state.busy||$('modal').open;
+});
+for (const event of ['dragend','blur','dragleave']) window.addEventListener(event,e=>{
+  if (event!=='dragleave'||!e.relatedTarget) $('dropHint').hidden=true;
+});
+window.addEventListener('drop',e=>{
+  $('dropHint').hidden=true;
+  if (!e.dataTransfer?.types.includes('Files')) return;
+  e.preventDefault();
+  if (state.busy || $('modal').open || !state.report) return;
+  const files=Array.from(e.dataTransfer.files);
+  if (files.length>2) { fail({code:'tooManyFiles'});return; }
+  if (files.length) { $('status').hidden=true;openInput(false,files); }
 });
 renderLanguage();
 try {startWorker();newDemo(param.get('demo')==='single',param.get('demo')==='stores');}

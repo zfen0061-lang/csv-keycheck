@@ -31,8 +31,22 @@ $('search').oninput=()=>{
   clearTimeout(searchTimer);
   searchTimer=setTimeout(()=>renderList().catch(fail),100);
 };
-for (const event of ['dragover','drop']) window.addEventListener(event,e=>{
-  if (e.dataTransfer?.types.includes('Files')) e.preventDefault();
+window.addEventListener('dragover',e=>{
+  if (!e.dataTransfer?.types.includes('Files')) return;
+  e.preventDefault();
+  $('dropHint').hidden=state.busy||$('modal').open;
+});
+for (const event of ['dragend','blur','dragleave']) window.addEventListener(event,e=>{
+  if (event!=='dragleave'||!e.relatedTarget) $('dropHint').hidden=true;
+});
+window.addEventListener('drop',e=>{
+  $('dropHint').hidden=true;
+  if (!e.dataTransfer?.types.includes('Files')) return;
+  e.preventDefault();
+  if (state.busy || $('modal').open || !state.report) return;
+  const files=Array.from(e.dataTransfer.files);
+  if (files.length>2) { fail({code:'tooManyFiles'});return; }
+  if (files.length) { $('status').hidden=true;openInput(false,files); }
 });
 renderLanguage();
 try {startWorker();newDemo(param.get('demo')==='single',param.get('demo')==='stores');}

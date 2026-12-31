@@ -10,7 +10,7 @@ function segments(options, current, change) {
   }
   return row;
 }
-function openInput(edit=false) {
+function openInput(edit=false,incoming=[]) {
   const target=showModal(t('importTitle'),edit && state.inputs.length===2);
   const draftSpecs=edit?state.inputs.map(f=>({...f})):[];
   const block=el('div','drafts');
@@ -48,6 +48,10 @@ function openInput(edit=false) {
     block.classList.toggle('single',total===1);
     if (total===2 && !data[1]) createEditor(1);
     if (data[1]) data[1].box.hidden=total===1;
+    if (data[1]) {
+      data[0].box.querySelector('input[type=file]').multiple=false;
+      data[0].box.querySelector('textarea').placeholder=t('drop');
+    }
     sync();
   }
   const controls=segments([[1,t('single')],[2,t('join')]],total,mode);
@@ -67,7 +71,7 @@ function openInput(edit=false) {
     let anchor=previous?{key:spec.key,header:spec.header,name:previous.headers[spec.key]}:null;
     let groupAnchor=previous&&spec.scope!=null?{key:spec.scope,header:spec.header,name:previous.headers[spec.scope]}:null;
     const box=el('section','draft');
-    const editor={spec,box,ready:false};
+    const editor={spec,box,ready:false,upload};
     data.push(editor);box.dataset.side=letter;
     const labelText=t('file',letter);
     const head=el('div','line spread');
@@ -77,6 +81,10 @@ function openInput(edit=false) {
     const browse=button(t('browse'),()=>filePicker.click(),'browse');
     browse.prepend(icon('upload'));head.append(el('span','name',labelText),browse,filePicker);
     const area=el('textarea');area.placeholder=t('drop');area.value=spec.text??'';
+    if (!i && !edit) {
+      filePicker.multiple=true;
+      area.placeholder=t('dropTwo');
+    }
     area.setAttribute('autocomplete','off');area.setAttribute('autocapitalize','off');
     area.setAttribute('autocorrect','off');area.setAttribute('translate','no');
     area.spellcheck=false;label(area,labelText+' · '+t('drop'));
@@ -187,13 +195,18 @@ function openInput(edit=false) {
     }
     async function upload(files) {
       if (!files?.length) return;
+      if (!i && !edit && files.length===2 && total===1 && !data[1] && !spec.bytes && !spec.text) {
+        controls.querySelector('[data-mode="2"]').click();
+        data[1].upload([files[1]]);
+        files=[files[0]];
+      }
       const file=files[0];
       const token=++readRevision;
       invalidate();
       // Do not reuse a previous file after a rejected import.
       resetColumns();delete spec.bytes;delete spec.name;spec.text='';area.value='';
       paintMode();
-      if (files.length!==1) { problem(t('onlyOne'));return; }
+      if (files.length!==1) { problem(t(files.length>2?'tooManyFiles':'onlyOne'));return; }
       if (file.size>8*1024*1024) { problem(t('TOO_LARGE'));return; }
       try {
         const bytes=new Uint8Array(await file.arrayBuffer());
@@ -230,7 +243,8 @@ function openInput(edit=false) {
   const tools=el('div','line group-tools');
   tools.append(controls,switcher);
   target.append(tools,guide,block,error,foot);
-  if (!edit) block.querySelector('textarea')?.focus();
+  if (incoming.length) data[0].upload(incoming);
+  else if (!edit) block.querySelector('textarea')?.focus();
 }
 async function openDetail(index) {
   const target=showModal(t('detail'));

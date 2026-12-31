@@ -262,6 +262,50 @@ def inspect_page(browser, path, shots):
     expect(get("#after")).to_have_text("6")
     width_ok()
 
+    # Dropping files on the dashboard should only stage a preview. Cancel
+    # leaves the previous result in place, and three files never auto-truncate.
+    def drop_files(names):
+        files = page.evaluate_handle(
+            """names => {
+              const dt=new DataTransfer();
+              names.forEach((name,i)=>dt.items.add(
+                  new File([i?'ref\\n1':'key\\n001'],name,{type:'text/csv'})));
+              return dt;
+            }""", names
+        )
+        page.dispatch_event("body", "dragover", {"dataTransfer": files})
+        expect(get("#dropHint")).to_be_visible()
+        page.dispatch_event("body", "drop", {"dataTransfer": files})
+        expect(get("#dropHint")).to_be_hidden()
+        files.dispose()
+
+    drop_files(["one.csv", "two.csv", "three.csv"])
+    expect(get("#status")).to_contain_text("one or two files")
+    expect(get("#modal")).to_be_hidden()
+    drop_files(["one.csv"])
+    opened()
+    expect(get(".draft")).to_have_count(1)
+    get("#close").click()
+    expect(get("#big")).to_have_text("+3")
+    drop_files(["one.csv", "two.csv"])
+    opened()
+    expect(a.locator(".selectedfile")).to_contain_text("one.csv")
+    expect(b.locator(".selectedfile")).to_contain_text("two.csv")
+    get("#apply").click()
+    expect(get("#big")).to_have_text("+1")
+    settle()
+    get("#open").click()
+    a.locator("input[type=file]").set_input_files([
+        {"name": "a.csv", "mimeType": "text/csv", "buffer": b"id\n1"},
+        {"name": "b.csv", "mimeType": "text/csv", "buffer": b"id\n1"},
+    ])
+    opened()
+    expect(get(".draft")).to_have_count(2)
+    get("#apply").click()
+    expect(get("#big")).to_have_text("0")
+    expect(get("#viewPairs")).to_be_hidden()
+    settle()
+
     # Direct seek on a narrow screen, including offsets larger than 32 bits.
     page.set_viewport_size({"width": 320, "height": 750})
     get("#open").click()
